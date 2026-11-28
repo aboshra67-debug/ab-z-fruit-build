@@ -27,6 +27,7 @@ const CFG = {
     speed: { easy: +env('SPEED_EASY', 51), medium: +env('SPEED_MEDIUM', 100), hard: +env('SPEED_HARD', 200) },
     action: { easy: +env('ACTION_EASY', 21), medium: +env('ACTION_MEDIUM', 60), hard: +env('ACTION_HARD', 150) }
   },
+  prices: { hand: +env('PRICE_HAND', 0), trash: +env('PRICE_TRASH', 10), swap: +env('PRICE_SWAP', 10), shuffle: +env('PRICE_SHUFFLE', 10), freeze: +env('PRICE_FREEZE', 15), plus: +env('PRICE_PLUS', 15), blast: +env('PRICE_BLAST', 20) },
   speedDurationMs: +env('SPEED_DURATION', 60) * 1000,
   durations: { easy: +env('DUR_EASY', 240) * 1000, medium: +env('DUR_MEDIUM', 360) * 1000, hard: +env('DUR_HARD', 480) * 1000 }
 };
@@ -56,6 +57,7 @@ const byDevice = new Map();         // deviceId -> code
 const DIFFS = ['easy', 'medium', 'hard'];
 const STYLES = ['race', 'speed', 'action'];
 function roomLevel(room) { return room.style === 'race' ? CFG.levels[room.difficulty] : CFG.styleLevels[room.style][room.difficulty]; }
+function roomPot(room) { return [...room.players.values()].filter(p => p.paid).length * CFG.entryFee + (room.spent || 0); }
 function roomDuration(room) { return room.style === 'speed' ? CFG.speedDurationMs : CFG.durations[room.difficulty]; }
 
 function newCode() {
@@ -70,7 +72,7 @@ function publicPlayers(room) {
 }
 function broadcast(room, o) { for (const p of room.players.values()) send(p.ws, o); }
 function roomView(room) {
-  return { code: room.code, style: room.style, difficulty: room.difficulty, level: roomLevel(room), durationMs: roomDuration(room), fee: CFG.entryFee, state: room.state, players: publicPlayers(room), max: CFG.maxPlayers };
+  return { code: room.code, pot: roomPot(room), style: room.style, difficulty: room.difficulty, level: roomLevel(room), durationMs: roomDuration(room), fee: CFG.entryFee, state: room.state, players: publicPlayers(room), max: CFG.maxPlayers };
 }
 function pushRoom(room) { broadcast(room, { t: 'room', room: roomView(room) }); }
 
@@ -109,13 +111,13 @@ function finishRoom(room) {
   clearTimeout(room.timer);
   const ranked = rankPlayers(room);
   const paying = ranked.filter(p => p.paid);
-  const pot = Math.floor(paying.length * CFG.entryFee * (100 - CFG.cutPct) / 100);
+  const pot = Math.floor(roomPot(room) * (100 - CFG.cutPct) / 100);
   const shares = payoutShares(ranked.length);
   const prizes = ranked.map(() => 0);
   let given = 0;
   shares.forEach((s, i) => { if (ranked[i] && ranked[i].paid) { prizes[i] = Math.floor(pot * s); given += prizes[i]; } });
   if (prizes.length && pot - given > 0) prizes[0] += pot - given; // rounding remainder to first place
-  const out = ranked.map((p, i) => ({ place: i + 1, id: p.pub, name: p.name, state: p.state, remaining: p.remaining, score: p.score || 0, timeMs: p.timeMs, prize: prizes[i] }));
+  const out = ranked.map((p, i) => ({ place: i + 1, id: p.pub, name: p.name, state: p.state, remaining: p.remaining, score: p.score || 0, timeMs: p.timeMs, prize: prizes[i], spent: p.spent || 0 }));
   ranked.forEach((p, i) => { if (prizes[i]) addCoins(p.id, prizes[i]); p.paid = false; });
   saveWallets(true);
   for (const p of room.players.values()) {
@@ -136,7 +138,7 @@ function startRoom(room) {
   room.startAt = Date.now() + CFG.countdownMs;
   const dur = roomDuration(room);
   broadcast(room, { t: 'start', style: room.style, seed: room.seed, level: roomLevel(room), difficulty: room.difficulty, durationMs: dur, countdownMs: CFG.countdownMs, serverNow: Date.now(), startAt: room.startAt });
-  for (const p of room.players.values()) { p.state = 'playing'; p.remaining = null; p.timeMs = null; p.score = 0; p.total = null; }
+  room.spent = 0; for (const p of room.players.values()) { p.state = 'playing'; p.remaining = null; p.timeMs = null; p.score = 0; p.total = null; p.spent = 0; }
   clearTimeout(room.idle);
   room.timer = setTimeout(() => {
     room.state = 'playing';
@@ -176,7 +178,7 @@ wss.on('connection', ws => {
     try { handle(ws, m); } catch (e) { console.error('handler', e); send(ws, { t: 'error', code: 'server' }); }
   });
   ws.on('close', () => leaveSocket(ws));
-  send(ws, { t: 'hi', fee: CFG.entryFee, max: CFG.maxPlayers, levels: CFG.levels, durations: CFG.durations });
+  send(ws, { t: 'hi', prices: CFG.prices, fee: CFG.entryFee, max: CFG.maxPlayers, levels: CFG.levels, durations: CFG.durations });
 });
 setInterval(() => { wss.clients.forEach(ws => { if (!ws.alive) return ws.terminate(); ws.alive = false; try { ws.ping(); } catch (e) { } }); }, 25000).unref();
 
@@ -205,7 +207,7 @@ function handle(ws, m) {
     if (!/^[A-Za-z0-9_-]{16,64}$/.test(id)) return send(ws, { t: 'error', code: 'bad_device' });
     ws.id = id; ws.name = cleanName(m.name);
     const w = wallet(id); saveWallets();
-    send(ws, { t: 'welcome', coins: w.coins, fee: CFG.entryFee, pub: pubId(id) });
+    send(ws, { t: 'welcome', coins: w.coins, fee: CFG.entryFee, pub: pubId(id), prices: CFG.prices });
     // reattach to a running game after a dropped connection
     const room = rooms.get(byDevice.get(id));
     if (room) {
@@ -258,6 +260,17 @@ function handle(ws, m) {
     if (room.host !== ws.id || room.state !== 'lobby') return send(ws, { t: 'error', code: 'not_host' });
     if (!DIFFS.includes(m.difficulty)) return send(ws, { t: 'error', code: 'bad_difficulty' });
     room.difficulty = m.difficulty; touchLobby(room); return pushRoom(room);
+  }
+  if (m.t === 'use') { // helper tool in a running match: the server charges the room wallet, the coins go into the prize pot
+    if (room.state !== 'playing' || p.state !== 'playing') return send(ws, { t: 'error', code: 'not_playing', tool: m.tool });
+    const price = CFG.prices[m.tool];
+    if (price === undefined || !Object.prototype.hasOwnProperty.call(CFG.prices, m.tool)) return send(ws, { t: 'error', code: 'bad_tool', tool: m.tool });
+    if (price > 0) {
+      if (wallet(ws.id).coins < price) return send(ws, { t: 'error', code: 'no_coins', coins: wallet(ws.id).coins, fee: price, tool: m.tool });
+      addCoins(ws.id, -price); room.spent = (room.spent || 0) + price; p.spent = (p.spent || 0) + price;
+    }
+    send(ws, { t: 'used', tool: m.tool, price, coins: wallet(ws.id).coins, pot: roomPot(room) });
+    return pushRoom(room);
   }
   if (m.t === 'style') {
     if (room.host !== ws.id || room.state !== 'lobby') return send(ws, { t: 'error', code: 'not_host' });

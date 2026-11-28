@@ -136,6 +136,24 @@ const coins = c => S.wallet(c.id).coins;
   const rr = await (async () => { const a1 = new C('R1'), a2 = new C('R2'); await a1.open(); await a2.open(); a1.send({ t: 'create', difficulty: 'easy' }); const c = await a1.wait('created'); a2.send({ t: 'join', code: c.code }); await a2.wait('joined'); a1.send({ t: 'style', style: 'action' }); await a2.wait('room', m => m.room.style === 'action'); a1.send({ t: 'start' }); await a1.wait('start'); await a2.wait('start'); await sleep(400); a2.send({ t: 'finish' }); a1.send({ t: 'lost', remaining: 5, score: 15 }); return a1.wait('result', null, 5000); })();
   ok(rr.ranking[0].name === 'R2' && rr.ranking[0].prize === 200, 'action style ranks like race (clear first)');
 
+
+  // helper tools in a match: priced by the server, charged to the player, added to the prize pot
+  const u1 = new C('U1'), u2 = new C('U2'); await u1.open(); await u2.open();
+  u1.send({ t: 'create', difficulty: 'easy' }); const uc = await u1.wait('created'); u2.send({ t: 'join', code: uc.code }); await u2.wait('joined');
+  u1.send({ t: 'use', tool: 'trash' }); ok((await u1.wait('error')).code === 'not_playing', 'tools only while playing');
+  u1.send({ t: 'start' }); await u1.wait('start'); await u2.wait('start'); await sleep(250);
+  u1.send({ t: 'use', tool: 'bomb' }); ok((await u1.wait('error', m => m.code === 'bad_tool')).code === 'bad_tool', 'unknown tool rejected');
+  u1.send({ t: 'use', tool: '__proto__' }); ok((await u1.wait('error', m => m.code === 'bad_tool' && m.tool === '__proto__')).code === 'bad_tool', 'prototype keys rejected');
+  u1.send({ t: 'use', tool: 'hand' }); const uh = await u1.wait('used', m => m.tool === 'hand'); ok(uh.price === 0 && uh.coins === 400, 'hand is free');
+  u1.send({ t: 'use', tool: 'trash' }); const ut = await u1.wait('used', m => m.tool === 'trash'); ok(ut.price === 10 && ut.coins === 390 && ut.pot === 210, 'trash costs 10, pot 210 (got ' + ut.coins + '/' + ut.pot + ')');
+  u1.send({ t: 'use', tool: 'blast' }); const ub = await u1.wait('used', m => m.tool === 'blast'); ok(ub.price === 20 && ub.coins === 370 && ub.pot === 230, 'blast costs 20, pot 230');
+  u1.send({ t: 'use', tool: 'trash' }); const ut2 = await u1.wait('used', m => m.tool === 'trash' && m.coins === 360); ok(ut2.price === 10, 'no usage limit (second trash charged again)');
+  S.wallet(u2.id).coins = 5; u2.send({ t: 'use', tool: 'freeze' }); const un = await u2.wait('error', m => m.code === 'no_coins'); ok(un.coins === 5 && un.fee === 15 && coins(u2) === 5, 'not enough coins: refused, nothing charged');
+  const ur = await u2.wait('room', m => m.room.pot === 240); ok(ur.room.pot === 240, 'live pot visible to everyone (240)');
+  u2.send({ t: 'lost', remaining: 9 }); await sleep(250); u1.send({ t: 'finish' });
+  const rus = await u1.wait('result', null, 5000); ok(rus.pot === 240 && rus.ranking[0].prize === 240, 'winner takes entry + tool spending (240)');
+  ok(coins(u1) === 360 + 240 && coins(u2) === 5, 'wallets: winner 600, loser unchanged after spend (got ' + coins(u1) + '/' + coins(u2) + ')');
+
   // persistence
   S.saveWallets(true); const disk = JSON.parse(fs.readFileSync(path.join(tmp, 'wallets.json'), 'utf8')); ok(disk[d1.id] && disk[d1.id].coins === 600, 'wallets persisted to disk');
 
