@@ -564,7 +564,7 @@
     if (e.ice) return false;
     // Keep the selected fruit in its original slot until its spawn is clear.
     var clash = G.dyn.some(function(o){var q=o.body.position;return Math.hypot(q.x-e.x,q.y-e.y)<G.r*BODY_K*1.90;});
-    if(clash){if(e.pendingDrop)return true;if(G.hang.filter(function(f){return f.pendingDrop;}).length>=3)return false;e.pendingDrop=true;e.wob=.25;return true;}
+    if(clash){if(e.pendingDrop){hbOff(e);return true;}if(G.hang.filter(function(f){return f.pendingDrop;}).length>=3)return false;e.pendingDrop=true;e.wob=.25;if(G.dyn.some(function(o){var q=o.body.position;return q.y<e.y&&Math.hypot(q.x-e.x,q.y-e.y)<G.r*BODY_K*1.90;}))hbOff(e);return true;}
     e.pendingDrop=false;hbOff(e);
     e.state = 'fall'; e.mystery = false;
     var b = fruitBody166(e, e.x, e.y, { restitution: .05, friction: .004, frictionStatic: 0, frictionAir: .002, density: .0016, collisionFilter:{category:NORMAL_CATEGORY,mask:0xffffffff}, label: 'fruit' });
@@ -1039,7 +1039,7 @@
     G.hang.forEach(function(e){if(e.plateOutgoing){var f=e.plateOutgoing;if(f.state!=='fall'||Math.hypot(f.body.position.x-e.x,f.body.position.y-e.y)>=G.r*BODY_K*2+.35){e.plateOutgoing=null;syncHangBody(G,e);}}});
     advanceField(G,dt);
     // Bounded queued taps, always rechecking lock and visibility.
-    G.hang.filter(function(e){return e.pendingDrop;}).forEach(function(e){if(e.caged||e.stung||e.ice||!visibleFruit(G,e)){e.pendingDrop=false;return;}releaseFruit(e);});
+    G.hang.filter(function(e){return e.pendingDrop;}).forEach(function(e){if(e.caged||e.stung||e.ice||!visibleFruit(G,e)){e.pendingDrop=false;syncHangBody(G,e);return;}releaseFruit(e);});
 
     // merge same-kind fruits that touch
     var d = G.dyn, merged = true, guard = 0; G.chain = 0;
