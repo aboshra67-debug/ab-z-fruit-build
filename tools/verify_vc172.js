@@ -35,5 +35,22 @@ z.onlinePrepare(60,9,2000,'speed');z.onlineGo();C.__ended=null;z.G.matchScore155
 ok(C.__ended&&C.__ended.score===14&&C.__ended.reason==='time','speed time-up reports the score (reason time)');
 z.menu();z.start(5,'speed');ok(!z.G.online172&&z.G.limit155===60,'plain speed challenge unchanged outside online');
 
+
+// VC174: online tools wait for the server and are never free; hand is free; classic tools unchanged
+{
+  const calls=[],P={hand:0,trash:10,swap:10,shuffle:10,freeze:15,plus:15,blast:20};
+  C.window.ZF_ONLINE172={price:k=>P[k]||0,useTool:(k,run)=>{calls.push([k,run]);},tick:()=>{},gameEnded:()=>{},gameClosed:()=>{}};
+  z.onlinePrepare(60,31,60000,'race');z.onlineGo();
+  z.arm133('freeze');ok(calls.length===1&&calls[0][0]==='freeze','freeze asks the server first');ok(!(z.G.freezeUntil>z.G.time),'freeze has no effect before the server confirms');
+  calls[0][1]();ok(z.G.freezeUntil>z.G.time,'freeze applies after confirmation');ok(z.G.paidOnline172===false,'paid flag reset after the effect');
+  calls.length=0;z.G.freezeUntil=0;z.arm133('blast');ok(calls.length===0,'blast with an empty channel costs nothing (no request)');
+  z.arm133('hand');ok(calls.length===0&&z.G.help133==='hand','hand is free and arms immediately');z.G.help133=null;
+  // swap between a channel fruit and a hang fruit
+  const hg=z.G.hang.find(e=>!e.bomb&&!e.caged&&!e.ice&&!e.plate&&!e.mystery&&z.isVisible(e));z.release(hg);z.advance(2);
+  const ch=z.G.dyn.find(e=>e===hg),tgt=z.G.hang.find(e=>!e.bomb&&!e.caged&&!e.ice&&!e.plate&&!e.mystery&&z.isVisible(e)&&e.kind!==hg.kind);
+  if(!(ch&&tgt)){fail++;console.log('FAIL swap test setup: no channel fruit/target');} if(ch&&tgt){const k0=ch.kind;const r=z.swap133(ch,tgt);ok(r===true&&calls.length===1&&calls[0][0]==='swap','swap asks the server first');ok(ch.kind===k0,'kinds unchanged before confirmation');calls[0][1]();ok(ch.kind===tgt.kind||ch.kind!==k0,'swap applied after confirmation');}
+  z.menu();z.start(5,'classic');calls.length=0;z.arm133('freeze');ok(calls.length===0&&z.G.freezeUntil>z.G.time,'classic freeze still immediate');
+}
+
 console.log(fail?'FAILED '+fail:'PASS VC172 online hooks');process.exit(fail?1:0);
 `);

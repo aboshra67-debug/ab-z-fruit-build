@@ -12,6 +12,7 @@
       note: 'الدخول {fee} عملة. الفايز ياخد الجايزة، وكل اللاعبين بيلعبوا نفس المستوى.', connecting: 'جاري الاتصال بالسيرفر...', offline: 'مفيش اتصال، بنحاول تاني...',
       code: 'كود الغرفة', info: '{style} · المستوى {lvl} · {min} دقيقة · الدخول {fee} عملة · الجايزة {pot}', start: 'ابدأ', waitHost: 'في انتظار صاحب الغرفة يبدأ...', leave: 'خروج', host: 'صاحب الغرفة', offlineP: 'غير متصل',
       style: 'الأسلوب', race: 'سباق', speed: 'سرعة 60 ثانية', action: 'أكشن', d_race: 'أول واحد يخلّص كل الفاكهة يكسب.', d_speed: 'دقيقة واحدة، واللي يجمّع فاكهة أكتر يكسب.', d_action: 'سباق بأحداث الأكشن (القرد والصقر وغيرهم) بنفس التوقيت للكل.', score: 'نقاط {n}',
+      noConn: 'مفيش اتصال بالسيرفر', toolTimeout: 'السيرفر ما ردش، جرّب تاني', potLine: 'رصيدك {coins}\nالجايزة {pot}', toolPaid: 'اتخصم {n} عملة',
       need2: 'محتاج لاعبين اتنين على الأقل', go: 'انطلق!', waitOthers: 'خلّصت! بنستنى باقي اللاعبين...', lostWait: 'خسرت الجولة، بنستنى النتيجة...', leaveAsk: 'لو خرجت هتخسر الـ{fee} عملة بتاعة الدخول. تخرج؟', yes: 'اخرج', no: 'كمّل',
       result: 'الترتيب النهائي', prize: '+{n}', ok: 'تمام', fin: '{s}ث', left: 'باقي {n}', coins: 'رصيدك: {n}',
       e_no_room: 'الغرفة دي مش موجودة', e_started: 'الجولة بدأت خلاص', e_full: 'الغرفة مليانة', e_no_coins: 'رصيدك أقل من {fee} عملة', e_not_host: 'صاحب الغرفة بس اللي يقدر', e_need_players: 'محتاج لاعبين اتنين على الأقل', e_already_in_room: 'أنت في غرفة بالفعل', e_busy: 'السيرفر مشغول، جرّب كمان شوية', e_rate: 'بطّئ شوية', e_other: 'حصلت مشكلة، جرّب تاني',
@@ -22,6 +23,7 @@
       note: 'Entry {fee} coins. The winner takes the prize; everyone plays the same level.', connecting: 'Connecting...', offline: 'No connection, retrying...',
       code: 'Room code', info: '{style} · Level {lvl} · {min} min · Entry {fee} · Prize {pot}', start: 'Start', waitHost: 'Waiting for the host to start...', leave: 'Leave', host: 'Host', offlineP: 'offline',
       style: 'Style', race: 'Race', speed: 'Speed 60s', action: 'Action', d_race: 'First to clear all the fruit wins.', d_speed: 'One minute, the most matched fruit wins.', d_action: 'A race with action events (monkey, falcon...) at the same moments for everyone.', score: 'Score {n}',
+      noConn: 'No connection to the server', toolTimeout: 'No answer from the server, try again', potLine: 'Balance {coins}\nPrize {pot}', toolPaid: '{n} coins charged',
       need2: 'Need at least 2 players', go: 'Go!', waitOthers: 'Done! Waiting for the others...', lostWait: 'You lost the round, waiting for results...', leaveAsk: 'If you leave you lose the {fee} entry coins. Leave?', yes: 'Leave', no: 'Stay',
       result: 'Final ranking', prize: '+{n}', ok: 'OK', fin: '{s}s', left: '{n} left', coins: 'Balance: {n}',
       e_no_room: 'Room not found', e_started: 'The round already started', e_full: 'Room is full', e_no_coins: 'You need {fee} coins', e_not_host: 'Only the host can do that', e_need_players: 'Need at least 2 players', e_already_in_room: 'You are already in a room', e_busy: 'Server busy, try again', e_rate: 'Slow down', e_other: 'Something went wrong, try again',
@@ -37,6 +39,7 @@
   var ws = null, wantConn = false, retry = 0, retryT = null, connected = false;
   var coins = 0, fee = 100, mePub = '', room = null, view = 'home', diff = 'medium', inGame = false, gameOver = false, cfgInfo = null;
   var lastProg = 0, countT = null, startedLocal = false, curStyle = 'race';
+  var prices = { hand: 0, trash: 10, swap: 10, shuffle: 10, freeze: 15, plus: 15, blast: 20 }, pending = null, pendingT = null, potNow = 0;
 
   function deviceId() {
     var d = LS.get('zf_online_dev');
@@ -122,6 +125,7 @@
       var pos = list.indexOf(p) + 1, v = speed ? String(p.score || 0) : p.state === 'finished' ? '✓ ' + T('fin', { s: Math.round(p.timeMs / 1000) }) : p.state === 'lost' || p.state === 'timeout' ? '✗ ' + (p.remaining == null ? '' : p.remaining) : (p.remaining == null ? '…' : p.remaining);
       return '<div class="r' + (p.id === mePub ? ' me' : '') + '"><b>' + pos + '</b><span>' + esc(p.name) + '</span><i>' + v + '</i></div>';
     }).join('');
+    $('on172pot').textContent = T('potLine', { coins: coins, pot: room.pot || potNow });
     $('on172stand').classList.remove('hidden');
   }
 
@@ -132,16 +136,17 @@
   function onMsg(m) {
     switch (m.t) {
       case 'hi': fee = m.fee || fee; cfgInfo = m; break;
-      case 'welcome': coins = m.coins; fee = m.fee || fee; mePub = m.pub || mePub; renderCoins(); applyTexts(); break;
+      case 'welcome': coins = m.coins; fee = m.fee || fee; mePub = m.pub || mePub; if (m.prices) prices = m.prices; renderCoins(); applyTexts(); break;
       case 'wallet': coins = m.coins; renderCoins(); break;
       case 'created': case 'joined': room = m.room; coins = m.coins; renderCoins(); setView('lobby'); renderLobby(); break;
-      case 'room': room = m.room; if (view === 'lobby') renderLobby(); renderStand(); break;
+      case 'room': room = m.room; potNow = m.room.pot || potNow; if (view === 'lobby') renderLobby(); renderStand(); break;
+      case 'used': onUsed(m); break;
       case 'start': onStart(m); break;
       case 'timeup': if (inGame && !gameOver && window.ZF && window.ZF.G && window.ZF.G.state === 'play') window.ZF.endLevel(false); break;
       case 'result': onResult(m); break;
       case 'closed': toast(T('c_' + m.reason) === 'c_' + m.reason ? T('c_empty') : T('c_' + m.reason)); room = null; if (inGame) { stopGameUi(); goHome(); } else { setView('home'); } break;
       case 'left': room = null; coins = m.coins != null ? m.coins : coins; renderCoins(); if (!inGame) setView('home'); break;
-      case 'error': if (m.code !== 'too_fast') toast(errMsg(m)); break;
+      case 'error': if (pending && m.tool === pending.kind) { clearTimeout(pendingT); pending = null; } if (m.code !== 'too_fast') toast(errMsg(m)); break;
     }
   }
 
@@ -153,7 +158,7 @@
     var dur = m.durationMs - Math.max(0, elapsed);
     if (dur < 5000) { return; }
     inGame = true; gameOver = false; lastProg = 0; startedLocal = false;
-    curStyle = m.style || 'race'; window.ZF.onlinePrepare(m.level, m.seed, dur, curStyle);
+    curStyle = m.style || 'race'; window.ZF.onlinePrepare(m.level, m.seed, dur, curStyle); setToolLabels(true); pending = null;
     renderStand();
     var wait = Math.max(0, -elapsed), t0 = Date.now();
     clearInterval(countT);
@@ -177,8 +182,31 @@
     var w = $('on172wait'); w.textContent = cleared ? T('waitOthers') : T('lostWait'); w.classList.remove('hidden');
   }
   function stopGameUi() {
-    inGame = false; gameOver = false; clearInterval(countT);
+    inGame = false; gameOver = false; clearInterval(countT); setToolLabels(false); pending = null; clearTimeout(pendingT);
     ['on172count', 'on172stand', 'on172wait', 'pOnLeave172'].forEach(function (i) { $(i).classList.add('hidden'); });
+  }
+  /* helper tools: the server charges the room wallet first, then the effect runs in the game */
+  function price(k) { return prices[k] === undefined ? 0 : prices[k]; }
+  function useTool(kind, run) {
+    if (!inGame || gameOver) return;
+    if (!connected) return toast(T('noConn'));
+    if (pending) return;
+    var pr = price(kind); if (pr > 0 && coins < pr) return toast(T('e_no_coins', { fee: pr }));
+    pending = { kind: kind, run: run };
+    clearTimeout(pendingT); pendingT = setTimeout(function () { pending = null; toast(T('toolTimeout')); }, 3000);
+    send({ t: 'use', tool: kind });
+  }
+  function onUsed(m) {
+    coins = m.coins; potNow = m.pot || potNow; renderCoins(); if (room) { room.pot = potNow; renderStand(); }
+    if (pending && pending.kind === m.tool) { clearTimeout(pendingT); var run = pending.run; pending = null; if (m.price > 0) toast(T('toolPaid', { n: m.price })); run(); }
+  }
+  var TOOL_LABELS = { '#pu_hand small': 'hand', '#pu_swap small': 'swap', '#pu_freeze small': 'freeze', '#pu_blast small': 'blast', '#puTrash .cost i': 'trash', '#puPlus .cost i': 'plus', '#puShuffle .cost i': 'shuffle' };
+  function setToolLabels(on) {
+    Object.keys(TOOL_LABELS).forEach(function (sel) {
+      var el = document.querySelector(sel); if (!el) return;
+      if (el.dataset.orig === undefined) el.dataset.orig = el.textContent;
+      el.textContent = on && price(TOOL_LABELS[sel]) > 0 ? String(price(TOOL_LABELS[sel])) : el.dataset.orig;
+    });
   }
   function onResult(m) {
     var me = m.ranking.find(function (r) { return r.id === mePub; });
@@ -215,7 +243,7 @@
     if (inGame) { send({ t: 'leave' }); room = null; }
     stopGameUi();
   }
-  window.ZF_ONLINE172 = { open: open, back: back, tick: tick, gameEnded: gameEnded, gameClosed: gameClosed, askLeave: askLeave, _state: function () { return { view: view, inGame: inGame, room: room, coins: coins, mePub: mePub }; } };
+  window.ZF_ONLINE172 = { price: price, useTool: useTool, open: open, back: back, tick: tick, gameEnded: gameEnded, gameClosed: gameClosed, askLeave: askLeave, _state: function () { return { view: view, inGame: inGame, room: room, coins: coins, mePub: mePub }; } };
 
   document.addEventListener('DOMContentLoaded', function () { wire(); });
   if (document.readyState !== 'loading') wire();

@@ -637,13 +637,19 @@
   /* ---------------- power-ups ---------------- */
   var COST = { trash: 25, plus: 30, shuffle: 20, hand:15, swap:20, freeze:25, blast:35 };
   function eligible133(e){return !e.bomb&&!e.plate&&!e.caged&&!e.ice&&!e.stung&&!e.taken&&!e.beeReserved&&!e.pendingDrop&&visibleFruit(G,e);}
-  function spend133(k){G.powerUsed++;SFX.power();return true;}
+  function spend133(k){if(G.online172&&!G.paidOnline172&&window.ZF_ONLINE172&&window.ZF_ONLINE172.price(k)>0)return false;G.powerUsed++;SFX.power();return true;}
   function paidSpend133(k){if(save.free133>0){save.free133--;G.powerUsed++;persist();SFX.power();return true;}if(save.coins<COST[k]){toast(t('noCoins'));return false;}save.coins-=COST[k];G.powerUsed++;persist();updateCoins();SFX.power();return true;}
   function safeSlot133(x,y,ignore){var r=G.r,gap=r*BODY_K*2+.6;return x>r*1.2&&x<W-r*1.2&&y>G.topY+r*1.5&&y<Math.min(G.slopeTopY,G.slopeRightY)-r*1.5&&!G.hang.some(e=>e!==ignore&&Math.hypot(e.x-x,e.y-y)<gap)&&!G.dyn.some(e=>e!==ignore&&Math.hypot(e.body.position.x-x,e.body.position.y-y)<gap)&&!G.obst.some(o=>Math.hypot(o.x-x,o.y-y)<o.size*.8+r);}
-  function arm133(k){if(!G||G.state!=='play')return;if(k==='freeze'){if(!(G.freezeUntil>G.time)&&spend133(k))G.freezeUntil=G.time+5;return;}if(k==='blast'){var a=channelFruits();if(!a.length||!spend133(k))return;SFX.bomb();vib(65);a.forEach(e=>{if(!G.dyn.includes(e))return;var p=e.body.position;burst(p.x,p.y,'#ffb32c',18,G.r);addFx('ring',p.x,p.y,G.r*4,.5);addFx('smoke',p.x,p.y,G.r*3,.45);if(!G.dyn.includes(e))return;var twin=G.hang.find(f=>!f.bomb&&!f.plate&&!f.taken&&!f.beeReserved&&f.kind===e.kind)||G.dyn.find(f=>f!==e&&f.kind===e.kind);removeFruit(e);G.remaining--;G.popped++;if(twin){removeFruit(twin);G.remaining--;G.popped++;}});G.fullT=0;G.rescue134=false;bumpCounter();return;}G.help133=G.help133===k?null:k;G.selected133=null;toast(k==='hand'?'اسحب ثمرة من المجرى لأعلى':'اختر ثمرة من المجرى ثم ثمرة من الأعلى');}
+  function arm133(k){if(!G||G.state!=='play')return;
+    if(G.online172&&!G.paidOnline172&&window.ZF_ONLINE172&&(k==='freeze'||k==='blast')){ // VC174: paid from the room wallet, the server confirms first
+      if(k==='freeze'&&G.freezeUntil>G.time)return; if(k==='blast'&&!channelFruits().length){toast(save.lang==='ar'?'مفيش فاكهة في المجرى':'Nothing in the channel');return;}
+      return window.ZF_ONLINE172.useTool(k,function(){if(!G||G.state!=='play')return;G.paidOnline172=true;try{arm133(k);}finally{G.paidOnline172=false;}});
+    }if(k==='freeze'){if(!(G.freezeUntil>G.time)&&spend133(k))G.freezeUntil=G.time+5;return;}if(k==='blast'){var a=channelFruits();if(!a.length||!spend133(k))return;SFX.bomb();vib(65);a.forEach(e=>{if(!G.dyn.includes(e))return;var p=e.body.position;burst(p.x,p.y,'#ffb32c',18,G.r);addFx('ring',p.x,p.y,G.r*4,.5);addFx('smoke',p.x,p.y,G.r*3,.45);if(!G.dyn.includes(e))return;var twin=G.hang.find(f=>!f.bomb&&!f.plate&&!f.taken&&!f.beeReserved&&f.kind===e.kind)||G.dyn.find(f=>f!==e&&f.kind===e.kind);removeFruit(e);G.remaining--;G.popped++;if(twin){removeFruit(twin);G.remaining--;G.popped++;}});G.fullT=0;G.rescue134=false;bumpCounter();return;}G.help133=G.help133===k?null:k;G.selected133=null;toast(k==='hand'?'اسحب ثمرة من المجرى لأعلى':'اختر ثمرة من المجرى ثم ثمرة من الأعلى');}
   function hit133(x,y){return channelFruits().find(e=>{var p=basketFruit160(G,e)||e.body.position;return Math.hypot(p.x-x,p.y-y)<G.r*1.25;});}
   function hand133(e,x,y){if(!e||!G.dyn.includes(e))return false;if(!safeSlot133(x,y,e)){var best=null,bd=Infinity;for(var yy=G.topY+G.r*1.6;yy<Math.min(G.slopeTopY,G.slopeRightY)-G.r*1.5;yy+=G.r*.6)for(var xx=G.r*1.3;xx<W-G.r*1.3;xx+=G.r*.6){if(safeSlot133(xx,yy,e)){var d=Math.hypot(xx-x,yy-y);if(d<bd){bd=d;best=[xx,yy];}}}if(!best){toast('لا يوجد مكان فارغ');return false;}x=best[0];y=best[1];}if(!spend133('hand'))return false;Composite.remove(G.engine.world,e.body);G.dyn.splice(G.dyn.indexOf(e),1);e.body=null;e.state='hang';e.x=x;e.y=y;e.lane=null;e.pendingDrop=false;G.hang.push(e);syncHangBody(G,e);G.fullT=0;G.rescue134=false;G.help133=null;return true;}
-  function swap133(a,b){if(!a||!G.dyn.includes(a)||!b||!eligible133(b)||!spend133('swap'))return false;var k=a.kind,p=a.pairId;a.kind=b.kind;a.pairId=b.pairId;b.kind=k;b.pairId=p;G.help133=null;G.selected133=null;return true;}
+  function swap133(a,b){
+    if(G.online172&&!G.paidOnline172&&window.ZF_ONLINE172&&a&&G.dyn.includes(a)&&b&&eligible133(b)){G.help133=null;G.selected133=null;window.ZF_ONLINE172.useTool('swap',function(){if(!G||G.state!=='play'||!G.dyn.includes(a)||!eligible133(b))return;G.paidOnline172=true;try{swap133(a,b);}finally{G.paidOnline172=false;}});return true;}
+    if(!a||!G.dyn.includes(a)||!b||!eligible133(b)||!spend133('swap'))return false;var k=a.kind,p=a.pairId;a.kind=b.kind;a.pairId=b.pairId;b.kind=k;b.pairId=p;G.help133=null;G.selected133=null;return true;}
   // VC143: per-level action settings. Manual test buttons remain independent.
   function actionProfile143(g){return g.cfg.action143;}
   function actionBusy143(g){return !!(g.hazard144||g.bird||g.monkey134||g.bees.some(b=>b.state!=='leave')||g.wind134>g.time||g.warn133);}
@@ -937,6 +943,11 @@
 
   function payFor(kind, run) {
     if (!G || G.state !== 'play') return;
+    if (G.online172 && window.ZF_ONLINE172) { // VC174: online tools are charged by the server, the effect runs after it confirms
+      if (kind === 'trash' && !(channelFruits()[0] || G.dyn.length)) { toast(save.lang === 'ar' ? 'مفيش فاكهة في المجرى' : 'Nothing in the channel'); return; }
+      if (kind === 'plus' && G.extra >= 3) { toast(save.lang === 'ar' ? 'وصلت للحد الأقصى' : 'Maximum reached'); return; }
+      return window.ZF_ONLINE172.useTool(kind, function () { if (!G || G.state !== 'play') return; G.powerUsed++; run(); });
+    }
     if (true) { G.powerUsed++; run(); return; }
     if (save.coins >= COST[kind]) { save.coins -= COST[kind]; persist(); updateCoins(); G.powerUsed++; run(); }
     else { showAd(function () { G.powerUsed++; run(); }); }
