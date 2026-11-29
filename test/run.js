@@ -59,9 +59,9 @@ const coins = c => S.wallet(c.id).coins;
   p[1].send({ t: 'finish' }); await sleep(30); p[2].send({ t: 'lost', remaining: 2 }); p[0].send({ t: 'lost', remaining: 10 });
   const r3 = await p[0].wait('result');
   ok(r3.ranking.map(r => r.name).join() === 'P2,P3,P1', '3 players ranking P2,P3,P1 (got ' + r3.ranking.map(r => r.name) + ')');
-  ok(r3.ranking.map(r => r.prize).join() === '180,90,30', '60/30/10 of 300 (got ' + r3.ranking.map(r => r.prize) + ')');
+  ok(r3.ranking.map(r => r.prize).join() === '300,0,0', 'winner takes the whole pot of 300 (got ' + r3.ranking.map(r => r.prize) + ')');
   ok(r3.pot === 300, 'pot 300');
-  ok(coins(p[1]) === 500 - 100 + 180 && coins(p[2]) === 500 - 100 + 90 && coins(p[0]) === 500 - 100 + 30, 'wallets after 3 players');
+  ok(coins(p[1]) === 500 - 100 + 300 && coins(p[2]) === 400 && coins(p[0]) === 400, 'wallets after 3 players');
 
   // lobby leave refunds; host leave closes room with refunds
   const h = new C('H'), g = new C('G'); await h.open(); await g.open();
@@ -84,7 +84,7 @@ const coins = c => S.wallet(c.id).coins;
   hc10.send({ t: 'start' }); for (const c of crowd) await c.wait('start'); await sleep(400);
   crowd.forEach((c, i) => { if (i < 5) c.send({ t: 'finish' }); else c.send({ t: 'lost', remaining: i }); });
   const r10 = await crowd[0].wait('result');
-  ok(r10.ranking.length === 10 && r10.pot === 1000, '10 players pot 1000'); ok(r10.ranking.slice(0, 3).map(r => r.prize).join() === '600,300,100', '10 players 600/300/100'); ok(r10.ranking.slice(3).every(r => r.prize === 0), 'no prize beyond 3rd');
+  ok(r10.ranking.length === 10 && r10.pot === 1000, '10 players pot 1000'); ok(r10.ranking[0].prize === 1000, '10 players: winner takes 1000'); ok(r10.ranking.slice(1).every(r => r.prize === 0), 'no prize beyond 1st');
   const total = [...crowd].reduce((s, c) => s + coins(c), 0); ok(total === 10 * 500, 'coins conserved with 10 players (total ' + total + ')');
 
   // time up: nobody finishes -> rank by remaining
@@ -156,7 +156,7 @@ const coins = c => S.wallet(c.id).coins;
 
   // VC180: room settings chosen at creation (fruit count, action events, max players) and changed by the host in the lobby
   const k1 = new C('K1'), k2 = new C('K2'), k3 = new C('K3'), k4 = new C('K4'); for (const c of [k1, k2, k3, k4]) await c.open();
-  const hiMsg = k1.msgs.find(m => m.t === 'hi'); ok(hiMsg && hiMsg.proto === 3 && hiMsg.events.length === 6 && hiMsg.countMax === 120, 'hi carries protocol 3, events and count limits');
+  const hiMsg = k1.msgs.find(m => m.t === 'hi'); ok(hiMsg && hiMsg.proto === 4 && hiMsg.events.length === 6 && hiMsg.countMax === 120, 'hi carries protocol 4, events and count limits');
   k1.send({ t: 'create', difficulty: 'hard', style: 'action', count: 41, events: ['bee', 'monkey', 'zzz'], max: 3 }); const kc = await k1.wait('created');
   ok(kc.room.style === 'action' && kc.room.difficulty === 'hard' && kc.room.count === 42 && kc.room.max === 3, 'create stores style/difficulty/even count/max (got ' + kc.room.count + '/' + kc.room.max + ')');
   ok(kc.room.events.join() === 'monkey,bee', 'events filtered to the valid list in canonical order (got ' + kc.room.events + ')');
@@ -179,20 +179,30 @@ const coins = c => S.wallet(c.id).coins;
 
   // VC181: entry fee and duration chosen per room
   const f1 = new C('F1'), f2 = new C('F2'); await f1.open(); await f2.open();
-  const hi2 = f1.msgs.find(m => m.t === 'hi'); ok(hi2.proto === 3 && hi2.fees.join() === '0,50,100,200,500' && hi2.minutes.join() === '1,2,3,5,10', 'hi lists fees and minutes, protocol 3');
+  const hi2 = f1.msgs.find(m => m.t === 'hi'); ok(hi2.proto === 4 && hi2.feeMin === 10 && hi2.feeMax === 5000 && hi2.secsMin === 30 && hi2.secsMax === 1800, 'hi lists fee and time limits, protocol 4');
   f1.send({ t: 'create', difficulty: 'easy', fee: 200, secs: 120 }); const fc = await f1.wait('created');
   ok(fc.room.fee === 200 && fc.room.secs === 120 && fc.room.durationMs === 120000 && fc.coins === 300, 'create with fee 200 and 2 minutes (got ' + fc.room.fee + '/' + fc.room.durationMs + '/' + fc.coins + ')');
   f2.send({ t: 'join', code: fc.code }); const fj = await f2.wait('joined'); ok(fj.coins === 300, 'guest pays the room fee 200');
   f1.send({ t: 'settings', fee: 50 }); await f2.wait('room', m => m.room.fee === 50); ok(coins(f1) === 450 && coins(f2) === 450, 'fee lowered to 50: both refunded the difference (got ' + coins(f1) + '/' + coins(f2) + ')');
   S.wallet(f2.id).coins = 60; f1.send({ t: 'settings', fee: 500 }); ok((await f1.wait('error', m => m.code === 'players_cant_afford')).fee === 500, 'fee change refused when a player cannot afford it');
   ok(coins(f1) === 450 && coins(f2) === 60, 'refused change leaves wallets untouched');
-  f1.send({ t: 'settings', fee: 0, secs: 999 }); const fz = await f2.wait('room', m => m.room.fee === 0); ok(fz.room.secs === 120 && coins(f1) === 500 && coins(f2) === 110, 'free room refunds everyone, invalid secs ignored (got ' + coins(f1) + '/' + coins(f2) + ')');
+  f1.send({ t: 'settings', fee: 0, secs: 99999 }); const fz = await f2.wait('room', m => m.room.fee === 0); ok(fz.room.secs === 1800 && coins(f1) === 500 && coins(f2) === 110, 'free room refunds everyone, time clamped to 30 min (got ' + coins(f1) + '/' + coins(f2) + ')');
   f1.send({ t: 'settings', secs: 300 }); await f2.wait('room', m => m.room.secs === 300);
   f1.send({ t: 'start' }); await f1.wait('start'); await f2.wait('start'); await sleep(250);
   f1.send({ t: 'use', tool: 'blast' }); const fu = await f1.wait('used', m => m.tool === 'blast'); ok(fu.price === 0 && fu.coins === 500 && fu.pot === 0, 'tools are free in a free room');
   f2.send({ t: 'lost', remaining: 5 }); await sleep(250); f1.send({ t: 'finish' }); const fr = await f1.wait('result', null, 5000); ok(fr.pot === 0 && coins(f1) === 500 && coins(f2) === 110, 'free room pays nothing');
   const g1 = new C('G1'); await g1.open(); S.wallet(g1.id).coins = 120; g1.send({ t: 'create', fee: 200 }); ok((await g1.wait('error')).fee === 200, 'cannot create a room above your balance');
-  g1.send({ t: 'create', fee: 77, difficulty: 'easy' }); const g1c = await g1.wait('created'); ok(g1c.room.fee === 100, 'unknown fee falls back to 100'); g1.send({ t: 'leave' }); await g1.wait('left');
+  g1.send({ t: 'create', fee: 77, difficulty: 'easy' }); const g1c = await g1.wait('created'); ok(g1c.room.fee === 77, 'a free amount is accepted (77)'); g1.send({ t: 'leave' }); await g1.wait('left');
+
+  // VC183: free amounts and times, peek before joining
+  const m1 = new C('M1'), m2 = new C('M2'); await m1.open(); await m2.open();
+  m1.send({ t: 'create', fee: 3, secs: 5, difficulty: 'easy' }); const mc = await m1.wait('created'); ok(mc.room.fee === 10 && mc.room.secs === 30 && mc.coins === 490, 'tiny fee raised to 10, time to 30 s (got ' + mc.room.fee + '/' + mc.room.secs + ')');
+  m1.send({ t: 'settings', fee: 123456 }); ok((await m1.wait('error', m => m.code === 'players_cant_afford')).fee === 5000, 'huge fee is capped to 5000 and refused when nobody can afford it');
+  m1.send({ t: 'settings', fee: 250, secs: 90 }); const ms2 = await m1.wait('room', m => m.room.fee === 250); ok(ms2.room.secs === 90 && coins(m1) === 250, 'custom fee 250 and 90 seconds (wallet ' + coins(m1) + ')');
+  m2.send({ t: 'peek', code: '0000' }); ok((await m2.wait('error')).code === 'no_room', 'peek unknown room');
+  m2.send({ t: 'peek', code: mc.code }); const pk = await m2.wait('peeked'); ok(pk.room.fee === 250 && pk.coins === 500 && coins(m2) === 500, 'peek shows the fee and charges nothing');
+  m2.send({ t: 'join', code: mc.code }); const mj = await m2.wait('joined'); ok(mj.coins === 250, 'join pays the peeked fee');
+  m1.send({ t: 'leave' }); await m2.wait('closed'); await sleep(80); ok(coins(m1) === 500 && coins(m2) === 500, 'refund after host leaves');
 
   // persistence
   S.saveWallets(true); const disk = JSON.parse(fs.readFileSync(path.join(tmp, 'wallets.json'), 'utf8')); ok(disk[d1.id] && disk[d1.id].coins === 600, 'wallets persisted to disk');
