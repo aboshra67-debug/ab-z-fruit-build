@@ -137,7 +137,7 @@
 
   function newEngine() {
     var e = Engine.create({ positionIterations: 14, velocityIterations: 10 });
-    e.gravity.y = 1; e.gravity.scale = 0.001626; // VC167: fruit friction .004 (was .14) so a fruit slides down the slope like the original (measured 13 px/frame at the mouth) instead of rolling slowly.
+    e.gravity.y = 1; e.gravity.scale = 0.00366; /* VC176: original free-fall ~4573px/s2 on 900px => ~3658px/s2 on 720px; drag now ~1%/s like the original */ // VC167: fruit friction .004 (was .14) so a fruit slides down the slope like the original (measured 13 px/frame at the mouth) instead of rolling slowly.
     // VC166: tuned with frictionAir .002 so the channel-region fall matches the original's measured 0.528 px/frame^2 (VC165 used 0.001458 with frictionAir .008, which measured ~0.36-0.38 in real play)
     return e;
   }
@@ -152,7 +152,7 @@
     var dx = x2 - x1, dy = y2 - y1, len = Math.sqrt(dx * dx + dy * dy), ang = Math.atan2(dy, dx);
     var nx = -dy / len, ny = dx / len; if (ny < 0) { nx = -nx; ny = -ny; }   // normal pointing downward (into the soil)
     var cx = (x1 + x2) / 2 + nx * th / 2, cy = (y1 + y2) / 2 + ny * th / 2;
-    var b = Bodies.rectangle(cx, cy, len + 4, th, { isStatic: true, angle: ang, friction: .026, frictionStatic: 0, restitution: 0, label: 'ground' });
+    var b = Bodies.rectangle(cx, cy, len + 4, th, { isStatic: true, angle: ang, friction: .22, frictionStatic: 0, restitution: 0, label: 'ground' });
     Composite.add(g.engine.world, b); return b;
   }
 
@@ -205,9 +205,9 @@
     // static terrain
     addSeg(g, 0, g.slopeTopY, g.chL, g.mouthY, 80);
     addSeg(g, g.chR, g.mouthY, W, g.slopeRightY, 80);
-    g.wallL = Bodies.rectangle(g.chL - 30, (g.mouthY + g.floorY + 600) / 2, 60, g.floorY + 600 - g.mouthY, { isStatic: true, friction: 0, frictionStatic: 0, label: 'ground' });
-    g.wallR = Bodies.rectangle(g.chR + 30, (g.mouthY + g.floorY + 600) / 2, 60, g.floorY + 600 - g.mouthY, { isStatic: true, friction: 0, frictionStatic: 0, label: 'ground' });
-    g.floorB = Bodies.rectangle(W / 2, g.floorY + 30, 400, 60, { isStatic: true, friction: .1, label: 'ground' });
+    g.wallL = Bodies.rectangle(g.chL - 30, (g.mouthY + g.floorY + 600) / 2, 60, g.floorY + 600 - g.mouthY, { isStatic: true, friction: .22, frictionStatic: 0, label: 'ground' });
+    g.wallR = Bodies.rectangle(g.chR + 30, (g.mouthY + g.floorY + 600) / 2, 60, g.floorY + 600 - g.mouthY, { isStatic: true, friction: .22, frictionStatic: 0, label: 'ground' });
+    g.floorB = Bodies.rectangle(W / 2, g.floorY + 30, 400, 60, { isStatic: true, friction: .22, label: 'ground' });
     Composite.add(g.engine.world, [g.wallL, g.wallR, g.floorB]);
     Composite.add(g.engine.world, [Bodies.rectangle(-30, H / 2, 60, H * 3, { isStatic: true, label: 'ground' }), Bodies.rectangle(W + 30, H / 2, 60, H * 3, { isStatic: true, label: 'ground' })]);
 
@@ -567,9 +567,11 @@
     if(clash){if(e.pendingDrop){hbOff(e);return true;}if(G.hang.filter(function(f){return f.pendingDrop;}).length>=3)return false;e.pendingDrop=true;e.wob=.25;if(G.dyn.some(function(o){var q=o.body.position;return q.y<e.y&&Math.hypot(q.x-e.x,q.y-e.y)<G.r*BODY_K*1.90;}))hbOff(e);return true;}
     e.pendingDrop=false;hbOff(e);
     e.state = 'fall'; e.mystery = false;
-    var b = fruitBody166(e, e.x, e.y, { restitution: .05, friction: .004, frictionStatic: 0, frictionAir: .002, density: .0016, collisionFilter:{category:NORMAL_CATEGORY,mask:0xffffffff}, label: 'fruit' });
+    var b = fruitBody166(e, e.x, e.y, { restitution: 0, friction: .22, frictionStatic: 0, frictionAir: 4e-5, density: .0016, collisionFilter:{category:NORMAL_CATEGORY,mask:0xffffffff}, label: 'fruit' });
     // Start from rest at the exact selected position; gravity alone releases it.
     b.ent = e; e.body = b; e.idle = 0; Composite.add(G.engine.world, b);
+    /* VC176: original release: tiny initial push (~20px/s) then random spin (+-200deg/s) after ~0.09s */
+    Body.setVelocity(b, { x: 0, y: 20 / 60 }); e.spinAt = (G.time || 0) + .09; e.spinW = (Math.random() < .5 ? -1 : 1) * (.6 + .4 * Math.random()) * 200 * Math.PI / 180 / 60;
     G.hang.splice(G.hang.indexOf(e), 1); G.dyn.push(e);
     SFX.drop(); vib(8);
     return true;
@@ -1038,6 +1040,7 @@
     G.shake = Math.max(0, G.shake - dt * 30);
     G.hang.forEach(function(e){if(e.plateOutgoing){var f=e.plateOutgoing;if(f.state!=='fall'||Math.hypot(f.body.position.x-e.x,f.body.position.y-e.y)>=G.r*BODY_K*2+.35){e.plateOutgoing=null;syncHangBody(G,e);}}});
     advanceField(G,dt);
+    G.dyn.forEach(function(e){if(e.spinAt!=null&&(G.time||0)>=e.spinAt){Body.setAngularVelocity(e.body,e.spinW);e.spinAt=null;}});
     // Bounded queued taps, always rechecking lock and visibility.
     G.hang.filter(function(e){return e.pendingDrop;}).forEach(function(e){if(e.caged||e.stung||e.ice||!visibleFruit(G,e)){e.pendingDrop=false;syncHangBody(G,e);return;}releaseFruit(e);});
 
