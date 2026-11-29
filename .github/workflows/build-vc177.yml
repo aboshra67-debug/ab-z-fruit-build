@@ -1,7 +1,7 @@
-name: Build VC176 (test-key signed)
+name: Build VC177 (test-key signed)
 on:
   push:
-    branches: [ vc176-build ]
+    branches: [ vc177-build ]
 permissions:
   contents: write
 jobs:
@@ -23,20 +23,20 @@ jobs:
       - name: Verify and collect
         run: |
           mkdir -p out
-          cp app/build/outputs/apk/debug/app-debug.apk out/ABZFruit_VC176.apk
+          cp app/build/outputs/apk/debug/app-debug.apk out/ABZFruit_VC177.apk
           BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
-          { echo "== apksigner verify"; $BT/apksigner verify --verbose --print-certs out/ABZFruit_VC176.apk;
-            echo "== zipalign -c 4"; $BT/zipalign -c -v 4 out/ABZFruit_VC176.apk | tail -3;
-            echo "== badging"; $BT/aapt2 dump badging out/ABZFruit_VC176.apk | grep -E "^package|sdkVersion|targetSdk";
-            echo "== sha256"; sha256sum out/ABZFruit_VC176.apk; } > out/VERIFY_VC176.txt 2>&1 || true
-          cat out/VERIFY_VC176.txt
+          { echo "== apksigner verify"; $BT/apksigner verify --verbose --print-certs out/ABZFruit_VC177.apk;
+            echo "== zipalign -c 4"; $BT/zipalign -c -v 4 out/ABZFruit_VC177.apk | tail -3;
+            echo "== badging"; $BT/aapt2 dump badging out/ABZFruit_VC177.apk | grep -E "^package|sdkVersion|targetSdk";
+            echo "== sha256"; sha256sum out/ABZFruit_VC177.apk; } > out/VERIFY_VC177.txt 2>&1 || true
+          cat out/VERIFY_VC177.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: ABZFruit-VC176
+          name: ABZFruit-VC177
           path: out/*
       - name: Commit result back to this branch
         run: |
           git config user.name "build-bot"; git config user.email "build-bot@users.noreply.github.com"
-          git add -f out/ABZFruit_VC176.apk out/VERIFY_VC176.txt
-          git commit -m "VC176 build output (CI)"
-          git push origin HEAD:vc176-build
+          git add -f out/ABZFruit_VC177.apk out/VERIFY_VC177.txt
+          git commit -m "VC177 build output (CI)"
+          git push origin HEAD:vc177-build

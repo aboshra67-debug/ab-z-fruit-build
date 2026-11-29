@@ -1044,6 +1044,9 @@
     // Bounded queued taps, always rechecking lock and visibility.
     G.hang.filter(function(e){return e.pendingDrop;}).forEach(function(e){if(e.caged||e.stung||e.ice||!visibleFruit(G,e)){e.pendingDrop=false;syncHangBody(G,e);return;}releaseFruit(e);});
 
+    /* VC177: two fruits can bridge the narrow channel mouth and sit still (happens in the original too). After ~0.45s of rest at the mouth, give the one nearest the channel centre a small physical push toward it. No teleporting. */
+    (function(){var cx=(G.chL+G.chR)/2,jam=[];G.dyn.forEach(function(e){var q=e.body.position,inZone=q.y<G.mouthY-G.r*.4&&q.y>G.mouthY-G.r*3.2&&q.x>G.chL-G.r*2.4&&q.x<G.chR+G.r*2.4;if(inZone&&e.body.speed<.08){e.jamT=(e.jamT||0)+dt;if(e.jamT>.45)jam.push(e);}else e.jamT=0;});
+      if(jam.length){jam.sort(function(u,v){return Math.abs(v.body.position.x-cx)-Math.abs(u.body.position.x-cx);});var e=jam[0],q=e.body.position,out=q.x<cx?-1:1;e.jamN=(e.jamN||0)+1;/* lift the OUTER fruit up and slightly outward so the inner one can drop into the channel */Body.setVelocity(e.body,{x:out*.7,y:-3.2-.5*Math.min(5,e.jamN)});jam.forEach(function(o){o.jamT=-.35;});}})();
     // merge same-kind fruits that touch
     var d = G.dyn, merged = true, guard = 0; G.chain = 0;
     while (merged && guard++ < 20) {
