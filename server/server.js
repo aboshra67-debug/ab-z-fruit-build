@@ -56,7 +56,7 @@ const rooms = new Map();            // code -> room
 const byDevice = new Map();         // deviceId -> code
 const DIFFS = ['easy', 'medium', 'hard'];
 const STYLES = ['race', 'speed', 'action'];
-const PROTO = 3;                                    // VC180: rooms carry their own settings (fruit count, action events, max players)
+const PROTO = 4;                                    // VC180: rooms carry their own settings (fruit count, action events, max players)
 const EVENTS = ['monkey', 'falcon', 'bee', 'wind', 'spider', 'vortex'];
 const COUNT_MIN = +env('COUNT_MIN', 20), COUNT_MAX = +env('COUNT_MAX', 120), SPEED_COUNT_MIN = +env('SPEED_COUNT_MIN', 50);
 function cleanCount(v, style) {                      // 0 = automatic (the level's own fruit count)
@@ -67,9 +67,9 @@ function cleanEvents(a) {
   if (!Array.isArray(a)) return EVENTS.slice();
   const out = EVENTS.filter(k => a.includes(k)); return out.length ? out : EVENTS.slice();
 }
-const FEES = [0, 50, 100, 200, 500], MINUTES = [1, 2, 3, 5, 10];
-function cleanFee(v, d) { v = Math.round(+v); return FEES.includes(v) ? v : d; }
-function cleanSecs(v) { v = Math.round(+v); return MINUTES.includes(v / 60) ? v : 0; }   // 0 = default time of the style/difficulty
+const FEE_MIN = +env('FEE_MIN', 10), FEE_MAX = +env('FEE_MAX', 5000), SECS_MIN = +env('SECS_MIN', 30), SECS_MAX = +env('SECS_MAX', 1800);
+function cleanFee(v, d) { v = Math.round(+v); if (!(v >= 0)) return d; if (v === 0) return 0; return Math.max(FEE_MIN, Math.min(FEE_MAX, v)); } // 0 = free room, otherwise a free amount
+function cleanSecs(v) { v = Math.round(+v); return v > 0 ? Math.max(SECS_MIN, Math.min(SECS_MAX, v)) : 0; }   // 0 = default time of the style/difficulty
 function cleanMax(v) { v = Math.round(+v); if (!(v > 0)) return CFG.maxPlayers; return Math.max(CFG.minPlayers, Math.min(CFG.maxPlayers, v)); }
 function applySettings(room, m) {                    // partial update, every field validated
   if (m.style !== undefined && STYLES.includes(m.style)) room.style = m.style;
@@ -130,10 +130,8 @@ function rankPlayers(room) {
   const rest = list.filter(p => p.state !== 'finished').sort((a, b) => (a.remaining - b.remaining) || ((a.lastAt || 0) - (b.lastAt || 0)));
   return cleared.concat(rest);
 }
-function payoutShares(n) { // fractions of the pot by place
-  if (n <= 1) return [1];
-  if (n === 2) return [1];
-  return [0.6, 0.3, 0.1];
+function payoutShares(n) { // VC183: the winner takes the whole pot
+  return [1];
 }
 function finishRoom(room) {
   if (room.state === 'done') return;
@@ -208,7 +206,7 @@ wss.on('connection', ws => {
     try { handle(ws, m); } catch (e) { console.error('handler', e); send(ws, { t: 'error', code: 'server' }); }
   });
   ws.on('close', () => leaveSocket(ws));
-  send(ws, { t: 'hi', proto: PROTO, events: EVENTS, countMin: COUNT_MIN, countMax: COUNT_MAX, speedCountMin: SPEED_COUNT_MIN, prices: CFG.prices, fee: CFG.entryFee, fees: FEES, minutes: MINUTES, max: CFG.maxPlayers, levels: CFG.levels, durations: CFG.durations });
+  send(ws, { t: 'hi', proto: PROTO, events: EVENTS, countMin: COUNT_MIN, countMax: COUNT_MAX, speedCountMin: SPEED_COUNT_MIN, prices: CFG.prices, fee: CFG.entryFee, feeMin: FEE_MIN, feeMax: FEE_MAX, secsMin: SECS_MIN, secsMax: SECS_MAX, max: CFG.maxPlayers, levels: CFG.levels, durations: CFG.durations });
 });
 setInterval(() => { wss.clients.forEach(ws => { if (!ws.alive) return ws.terminate(); ws.alive = false; try { ws.ping(); } catch (e) { } }); }, 25000).unref();
 
@@ -274,6 +272,13 @@ function handle(ws, m) {
     addPlayer(room, ws); touchLobby(room);
     send(ws, { t: 'joined', code: room.code, room: roomView(room), coins: wallet(ws.id).coins });
     return pushRoom(room);
+  }
+  if (m.t === 'peek') { // VC183: look at a room (fee, type, time) before paying to enter
+    const r = rooms.get(String(m.code || ''));
+    if (!r) return send(ws, { t: 'error', code: 'no_room' });
+    if (r.state !== 'lobby') return send(ws, { t: 'error', code: 'started' });
+    if (r.players.size >= (r.max || CFG.maxPlayers)) return send(ws, { t: 'error', code: 'full' });
+    return send(ws, { t: 'peeked', code: r.code, room: roomView(r), coins: w.coins });
   }
   const room = myRoom(ws);
   if (m.t === 'leave') {

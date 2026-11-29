@@ -8,10 +8,10 @@
 
   var STR = {
     ar: {
-      feePot: 'دخول {fee} · جايزة {pot}', timeLbl: 'مدة التحدي', feeLbl: 'العملات (الدخول)', free: 'مجاني', minN: '{n} د', e_players_cant_afford: 'في لاعب رصيده مش كفاية للقيمة دي', goJoin: 'ادخل بكود', goJoinS: 'عندك كود غرفة من صاحبك؟', goCreate: 'أنشئ غرفة', goCreateS: 'اختار النوع والفاكهة والأحداث وادعي أصحابك', typeLbl: 'نوع التحدي', countLbl: 'عدد الفاكهة', evLbl: 'أحداث الأكشن', maxLbl: 'أقصى عدد لاعبين', auto: 'تلقائي', fruitN: '{n} فاكهة', joinLbl2: 'اكتب كود الغرفة', createGo: 'أنشئ الغرفة', saveGo: 'احفظ التعديل', editSet: 'تعديل الإعدادات', share: 'شارك الكود', shareTxt: 'ادخل تحدي AB Z Fruit معايا! كود الغرفة: {code}', copied: 'اتنسخ الكود', playersN: 'اللاعبين ({n}/{max})', joinFee: 'قيمة الدخول بتظهر حسب إعدادات الغرفة · رصيدك {coins}', feeInfo: 'كل لاعب بيدفع قيمة الدخول والجايزة بتتوزع: الأول 60٪ والتاني 30٪ والتالت 10٪ (لو لاعبين اتنين الفايز ياخد الكل). في الغرفة المجانية الأدوات مجانية.', autoCount: 'عدد تلقائي', oldServer: 'السيرفر محتاج تحديث، جرّب بعد شوية', maxN: '{n} لاعبين',
+      feePot: 'دخول {fee} · جايزة {pot}', t0: 'مجاني', t50: 'حديقة', t100: 'سوق', t200: 'مزرعة', t500: 'قصر', unitMin: 'دقيقة', unitCoin: 'عملة', confCreate: 'تأكيد إنشاء الغرفة', confJoin: 'تأكيد الدخول', confFee: 'الدخول: {fee} عملة', confFree: 'الغرفة مجانية', confBal: 'رصيدك: {coins}', confPrize: 'الفايز ياخد الجايزة كلها ({pot} عملة لو اتنين لعبوا)', confTime: 'المدة: {min} دقيقة', confGo: 'ادخل', confBack: 'رجوع', feeTooHigh: 'المبلغ أكبر من رصيدك', timeRange: 'الوقت من نص دقيقة لـ30 دقيقة', timeLbl: 'مدة التحدي', feeLbl: 'العملات (الدخول)', free: 'مجاني', minN: '{n} د', e_players_cant_afford: 'في لاعب رصيده مش كفاية للقيمة دي', goJoin: 'ادخل بكود', goJoinS: 'عندك كود غرفة من صاحبك؟', goCreate: 'أنشئ غرفة', goCreateS: 'اختار النوع والعملات والوقت وادعي أصحابك', typeLbl: 'نوع التحدي', countLbl: 'عدد الفاكهة', evLbl: 'أحداث الأكشن', maxLbl: 'أقصى عدد لاعبين', auto: 'تلقائي', fruitN: '{n} فاكهة', joinLbl2: 'اكتب كود الغرفة', createGo: 'أنشئ الغرفة', saveGo: 'احفظ التعديل', editSet: 'تعديل الإعدادات', share: 'شارك الكود', shareTxt: 'ادخل تحدي AB Z Fruit معايا! كود الغرفة: {code}', copied: 'اتنسخ الكود', playersN: 'اللاعبين ({n}/{max})', joinFee: 'قيمة الدخول بتظهر حسب إعدادات الغرفة · رصيدك {coins}', feeInfo: 'كل لاعب بيدفع قيمة الدخول، والفايز ياخد الجايزة كلها. في الغرفة المجانية الأدوات مجانية.', autoCount: 'عدد تلقائي', oldServer: 'السيرفر محتاج تحديث، جرّب بعد شوية', maxN: '{n} لاعبين',
       ev_monkey: 'القرد', ev_falcon: 'الصقر', ev_bee: 'النحلة', ev_wind: 'الرياح', ev_spider: 'العنكبوت', ev_vortex: 'الدوامة',
       title: 'تحدي أونلاين', name: 'اسمك', diff: 'الصعوبة', easy: 'سهل', medium: 'متوسط', hard: 'صعب', create: 'إنشاء غرفة', joinLbl: 'أو ادخل غرفة بالكود', join: 'ادخل',
-      note: 'الدخول {fee} عملة. الفايز ياخد الجايزة، وكل اللاعبين بيلعبوا نفس المستوى.', connecting: 'جاري الاتصال بالسيرفر...', offline: 'مفيش اتصال، بنحاول تاني...',
+      note: 'الفايز ياخد الجايزة كلها، وكل اللاعبين بيلعبوا نفس اللوحة.', connecting: 'جاري الاتصال بالسيرفر...', offline: 'مفيش اتصال، بنحاول تاني...',
       code: 'كود الغرفة', info: '{style} · المستوى {lvl} · {min} دقيقة · الدخول {fee} عملة · الجايزة {pot}', start: 'ابدأ', waitHost: 'في انتظار صاحب الغرفة يبدأ...', leave: 'خروج', host: 'صاحب الغرفة', offlineP: 'غير متصل',
       style: 'الأسلوب', race: 'سباق', speed: 'نقاط', action: 'أكشن', d_race: 'أول واحد يخلّص كل الفاكهة يكسب.', d_speed: 'في المدة المحددة، اللي يطابق فاكهة أكتر يكسب.', d_action: 'سباق بأحداث الأكشن (القرد والصقر وغيرهم) بنفس التوقيت للكل.', score: 'نقاط {n}',
       noConn: 'مفيش اتصال بالسيرفر', toolTimeout: 'السيرفر ما ردش، جرّب تاني', potLine: 'رصيدك {coins}\nالجايزة {pot}', toolPaid: 'اتخصم {n} عملة',
@@ -21,10 +21,10 @@
       c_host_left: 'صاحب الغرفة خرج، والعملات رجعت', c_idle: 'الغرفة اتقفلت لعدم النشاط، والعملات رجعت', c_empty: 'الغرفة اتقفلت', badName: 'اكتب اسمك الأول', badCode: 'اكتب كود من 4 أرقام'
     },
     en: {
-      feePot: 'Entry {fee} · Prize {pot}', timeLbl: 'Duration', feeLbl: 'Coins (entry)', free: 'Free', minN: '{n} min', e_players_cant_afford: 'A player cannot afford that entry', goJoin: 'Join with a code', goJoinS: 'Got a room code from a friend?', goCreate: 'Create a room', goCreateS: 'Pick the type, fruit and events, then invite friends', typeLbl: 'Challenge type', countLbl: 'Fruit count', evLbl: 'Action events', maxLbl: 'Max players', auto: 'Auto', fruitN: '{n} fruit', joinLbl2: 'Enter the room code', createGo: 'Create room', saveGo: 'Save changes', editSet: 'Edit settings', share: 'Share code', shareTxt: 'Join my AB Z Fruit challenge! Room code: {code}', copied: 'Code copied', playersN: 'Players ({n}/{max})', joinFee: 'The entry depends on the room settings · Balance {coins}', feeInfo: 'Every player pays the entry; the prize is split 1st 60%, 2nd 30%, 3rd 10% (two players: winner takes all). Tools are free in a free room.', autoCount: 'Auto count', oldServer: 'The server needs an update, try again later', maxN: '{n} players',
+      feePot: 'Entry {fee} · Prize {pot}', t0: 'Free', t50: 'Garden', t100: 'Market', t200: 'Farm', t500: 'Palace', unitMin: 'min', unitCoin: 'coins', confCreate: 'Confirm the room', confJoin: 'Confirm entry', confFee: 'Entry: {fee} coins', confFree: 'Free room', confBal: 'Balance: {coins}', confPrize: 'The winner takes the whole prize ({pot} coins with two players)', confTime: 'Duration: {min} min', confGo: 'Enter', confBack: 'Back', feeTooHigh: 'More than your balance', timeRange: 'From half a minute to 30 minutes', timeLbl: 'Duration', feeLbl: 'Coins (entry)', free: 'Free', minN: '{n} min', e_players_cant_afford: 'A player cannot afford that entry', goJoin: 'Join with a code', goJoinS: 'Got a room code from a friend?', goCreate: 'Create a room', goCreateS: 'Pick the type, fruit and events, then invite friends', typeLbl: 'Challenge type', countLbl: 'Fruit count', evLbl: 'Action events', maxLbl: 'Max players', auto: 'Auto', fruitN: '{n} fruit', joinLbl2: 'Enter the room code', createGo: 'Create room', saveGo: 'Save changes', editSet: 'Edit settings', share: 'Share code', shareTxt: 'Join my AB Z Fruit challenge! Room code: {code}', copied: 'Code copied', playersN: 'Players ({n}/{max})', joinFee: 'The entry depends on the room settings · Balance {coins}', feeInfo: 'Every player pays the entry and the winner takes the whole prize. Tools are free in a free room.', autoCount: 'Auto count', oldServer: 'The server needs an update, try again later', maxN: '{n} players',
       ev_monkey: 'Monkey', ev_falcon: 'Falcon', ev_bee: 'Bee', ev_wind: 'Wind', ev_spider: 'Spider', ev_vortex: 'Vortex',
       title: 'Online challenge', name: 'Your name', diff: 'Difficulty', easy: 'Easy', medium: 'Medium', hard: 'Hard', create: 'Create room', joinLbl: 'Or join with a code', join: 'Join',
-      note: 'Entry {fee} coins. The winner takes the prize; everyone plays the same level.', connecting: 'Connecting...', offline: 'No connection, retrying...',
+      note: 'The winner takes the whole prize; everyone plays the same board.', connecting: 'Connecting...', offline: 'No connection, retrying...',
       code: 'Room code', info: '{style} · Level {lvl} · {min} min · Entry {fee} · Prize {pot}', start: 'Start', waitHost: 'Waiting for the host to start...', leave: 'Leave', host: 'Host', offlineP: 'offline',
       style: 'Style', race: 'Race', speed: 'Points', action: 'Action', d_race: 'First to clear all the fruit wins.', d_speed: 'Within the chosen time, the most matched fruit wins.', d_action: 'A race with action events (monkey, falcon...) at the same moments for everyone.', score: 'Score {n}',
       noConn: 'No connection to the server', toolTimeout: 'No answer from the server, try again', potLine: 'Balance {coins}\nPrize {pot}', toolPaid: '{n} coins charged',
@@ -44,7 +44,7 @@
   var coins = 0, fee = 100, mePub = '', room = null, view = 'home', diff = 'medium', inGame = false, gameOver = false, cfgInfo = null;
   var lastProg = 0, countT = null, startedLocal = false, curStyle = 'race';
   var EVENTS = ['monkey', 'falcon', 'bee', 'wind', 'spider', 'vortex'], EV_ICON = { monkey: '🐒', falcon: '🦅', bee: '🐝', wind: '💨', spider: '🕷️', vortex: '🌀' };
-  var TYPE_ICON = { race: '🏁', speed: '⚡', action: '💥' }, COUNTS = [0, 30, 50, 80, 120], MINUTES = [1, 2, 3, 5, 10], FEES = [0, 50, 100, 200, 500], serverProto = 0, speedMin = 50, codeBuf = '', editing = false;
+  var TYPE_ICON = { race: '🏁', speed: '⚡', action: '💥' }, COUNTS = [0, 30, 50, 80, 120], MINUTES = [1, 2, 3, 5, 10], FEES = [0, 50, 100, 200, 500], confirmAct = null, serverProto = 0, speedMin = 50, codeBuf = '', editing = false;
   var form = { style: 'race', difficulty: 'medium', count: 0, secs: 300, fee: 100, events: EVENTS.slice(), max: 10 };
   var prices = { hand: 0, trash: 10, swap: 10, shuffle: 10, freeze: 15, plus: 15, blast: 20 }, pending = null, pendingT = null, potNow = 0;
 
@@ -124,7 +124,7 @@
 
   /* ---------- create-room form ---------- */
   function normForm() {
-    form.count = +form.count || 0; if (MINUTES.indexOf(form.secs / 60) < 0) form.secs = 300; if (FEES.indexOf(form.fee) < 0) form.fee = 100;
+    form.count = +form.count || 0; form.secs = Math.max(30, Math.min(1800, Math.round(+form.secs) || 300)); form.fee = Math.max(0, Math.min(5000, Math.round(+form.fee) || 0)); if (form.fee > 0 && form.fee < 10) form.fee = 10; if (form.style === 'speed') form.style = 'race';
     if (form.style === 'speed' && form.count > 0 && form.count < speedMin) form.count = speedMin;
     if (!form.events.length) form.events = EVENTS.slice();
     var lo = editing && room ? Math.max(2, room.players.length) : 2; form.max = Math.max(lo, Math.min(10, form.max | 0 || 10));
@@ -141,16 +141,20 @@
     }).join('');
     $('onEvWrap180').classList.toggle('hidden', form.style !== 'action');
     $('onEv180').innerHTML = EVENTS.map(function (k) { return '<button type="button" data-e="' + k + '" class="' + (form.events.indexOf(k) >= 0 ? 'on' : '') + '"><span>' + EV_ICON[k] + '</span>' + esc(T('ev_' + k)) + '</button>'; }).join('');
-    $('onTime181').innerHTML = MINUTES.map(function (m) { return '<button type="button" data-m="' + m + '" class="' + (form.secs === m * 60 ? 'on' : '') + '">' + esc(T('minN', { n: m })) + '</button>'; }).join('');
+    $('onTime181').innerHTML = MINUTES.map(function (m) { return '<button type="button" data-m="' + m + '" class="' + (form.secs === m * 60 ? 'on' : '') + '">' + m + '</button>'; }).join('');
     var can = coins + (editing && room ? room.fee : 0);
-    $('onFee181').innerHTML = FEES.map(function (f) { return '<button type="button" data-f="' + f + '" class="' + (form.fee === f ? 'on' : '') + (f > can ? ' off' : '') + '">' + (f ? f : esc(T('free'))) + '</button>'; }).join('');
+    $('onFee181').innerHTML = FEES.map(function (f) { return '<button type="button" data-f="' + f + '" class="' + (form.fee === f ? 'on' : '') + (f > can ? ' off' : '') + '"><b>' + (f ? f : '') + '</b><small>' + esc(T('t' + f)) + '</small></button>'; }).join('');
+    var ti = $('onTimeIn181'), fi = $('onFeeIn181');
+    if (document.activeElement !== ti) ti.value = String(Math.round(form.secs / 60 * 10) / 10);
+    if (document.activeElement !== fi) fi.value = String(form.fee);
+    $('onTimeUnit181').textContent = T('unitMin'); $('onFeeUnit181').textContent = T('unitCoin');
     $('onMaxVal180').textContent = form.max;
     $('onCreate172').textContent = editing ? T('saveGo') : T('createGo');
   }
   function formPayload() { return { difficulty: form.difficulty, style: form.style, count: form.count, secs: form.secs, fee: form.fee, events: form.events.slice(), max: form.max }; }
   function openCreate(edit) {
     editing = !!edit;
-    if (edit && room) form = { style: room.style || 'race', difficulty: room.difficulty || 'medium', count: room.count || 0, secs: room.secs || 300, fee: room.fee, events: (room.events || EVENTS).slice(), max: room.max || 10 };
+    if (edit && room) form = { style: room.style === 'action' ? 'action' : 'race', difficulty: room.difficulty || 'medium', count: room.count || 0, secs: Math.round(room.durationMs / 1000) || 300, fee: room.fee, events: (room.events || EVENTS).slice(), max: room.max || 10 };
     clampFee(); renderForm(); setView('create');
   }
   function shareCode() {
@@ -209,6 +213,7 @@
       case 'welcome': coins = m.coins; fee = m.fee || fee; mePub = m.pub || mePub; if (m.prices) prices = m.prices; renderCoins(); applyTexts(); break;
       case 'wallet': coins = m.coins; renderCoins(); break;
       case 'created': case 'joined': room = m.room; fee = room.fee; coins = m.coins; editing = false; renderCoins(); setView('lobby'); renderLobby(); break;
+      case 'peeked': coins = m.coins; renderCoins(); if (m.room.fee > m.coins) toast(T('e_no_coins', { fee: m.room.fee })); else askConfirm(true, m.room); break;
       case 'room': room = m.room; fee = room.fee; potNow = m.room.pot || potNow; if (view === 'lobby') renderLobby(); renderStand(); break;
       case 'used': onUsed(m); break;
       case 'start': onStart(m); break;
@@ -321,6 +326,16 @@
   document.addEventListener('DOMContentLoaded', function () { wire(); });
   if (document.readyState !== 'loading') wire();
   var wired = false;
+  function fmtMin(secs) { return String(Math.round(secs / 60 * 10) / 10); }
+  function askConfirm(isJoin, r) {
+    var f = r.fee, pot = f * 2, lines = [f ? T('confFee', { fee: f }) : T('confFree'), T('confTime', { min: fmtMin(r.secs || Math.round(r.durationMs / 1000)) }), T('confBal', { coins: coins })];
+    if (f) lines.push(T('confPrize', { pot: pot }));
+    $('onConfT183').textContent = T(isJoin ? 'confJoin' : 'confCreate');
+    $('onConfBody183').innerHTML = lines.map(function (l) { return '<p>' + esc(l) + '</p>'; }).join('');
+    $('onConfYes183').textContent = T('confGo'); $('onConfNo183').textContent = T('confBack');
+    confirmAct = isJoin ? { join: r.code } : { create: true };
+    $('pOnConfirm183').classList.remove('hidden');
+  }
   function needName() { var nm = myName(); if (!nm) { toast(T('badName')); return null; } LS.set('zf_online_name', nm); return nm; }
   function wire() {
     if (wired || !$('onBack172')) return; wired = true;
@@ -335,8 +350,18 @@
       if (i >= 0) { if (form.events.length > 1) form.events.splice(i, 1); } else form.events.push(k);
       form.events = EVENTS.filter(function (x) { return form.events.indexOf(x) >= 0; }); renderForm();
     });
-    $('onTime181').addEventListener('click', function (ev) { var b = ev.target.closest('[data-m]'); if (!b) return; form.secs = +b.getAttribute('data-m') * 60; renderForm(); });
-    $('onFee181').addEventListener('click', function (ev) { var b = ev.target.closest('[data-f]'); if (!b) return; if (b.classList.contains('off')) return toast(T('e_no_coins', { fee: +b.getAttribute('data-f') })); form.fee = +b.getAttribute('data-f'); renderForm(); });
+    $('onTime181').addEventListener('click', function (ev) { var b = ev.target.closest('[data-m]'); if (!b) return; form.secs = +b.getAttribute('data-m') * 60; $('onTimeIn181').blur(); renderForm(); });
+    $('onFee181').addEventListener('click', function (ev) { var b = ev.target.closest('[data-f]'); if (!b) return; if (b.classList.contains('off')) return toast(T('e_no_coins', { fee: +b.getAttribute('data-f') })); form.fee = +b.getAttribute('data-f'); $('onFeeIn181').blur(); renderForm(); });
+    $('onTimeIn181').addEventListener('input', function () { var v = parseFloat(this.value.replace(',', '.')); if (!(v > 0)) return; form.secs = Math.max(30, Math.min(1800, Math.round(v * 60))); renderForm(); });
+    $('onTimeIn181').addEventListener('change', function () { var v = parseFloat(this.value.replace(',', '.')); if (!(v >= 0.5)) toast(T('timeRange')); normForm(); this.value = fmtMin(form.secs); renderForm(); });
+    $('onFeeIn181').addEventListener('input', function () { this.value = this.value.replace(/\D/g, '').slice(0, 4); if (this.value === '') return; form.fee = +this.value; renderForm(); });
+    $('onFeeIn181').addEventListener('change', function () { normForm(); var can = coins + (editing && room ? room.fee : 0); if (form.fee > can) { toast(T('feeTooHigh')); form.fee = FEES.filter(function (f) { return f <= can; }).pop() || 0; } this.value = String(form.fee); renderForm(); });
+    $('onConfNo183').addEventListener('click', function () { $('pOnConfirm183').classList.add('hidden'); confirmAct = null; });
+    $('onConfYes183').addEventListener('click', function () {
+      $('pOnConfirm183').classList.add('hidden'); var a = confirmAct; confirmAct = null; if (!a) return;
+      if (!connected) return toast(T('connecting'));
+      sendHello(); if (a.create) send(Object.assign({ t: 'create' }, formPayload())); else send({ t: 'join', code: a.join });
+    });
     $('onMaxMinus180').addEventListener('click', function () { form.max--; renderForm(); });
     $('onMaxPlus180').addEventListener('click', function () { form.max++; renderForm(); });
     $('onCreate172').addEventListener('click', function () {
@@ -345,13 +370,14 @@
       normForm();
       if (editing) { send(Object.assign({ t: 'settings' }, formPayload())); editing = false; setView('lobby'); if (room) renderLobby(); return; }
       var nm = needName(); if (!nm) return;
-      sendHello(); send(Object.assign({ t: 'create' }, formPayload()));
+      if (form.fee > coins) return toast(T('feeTooHigh'));
+      askConfirm(false, { fee: form.fee, secs: form.secs });
     });
     $('onJoin172').addEventListener('click', function () {
       var nm = needName(); if (!nm) return;
       if (!/^\d{4}$/.test(codeBuf)) return toast(T('badCode'));
       if (!connected) return toast(T('connecting'));
-      sendHello(); send({ t: 'join', code: codeBuf });
+      sendHello(); send({ t: 'peek', code: codeBuf });
     });
     $('onEdit180').addEventListener('click', function () { openCreate(true); });
     $('onShare180').addEventListener('click', shareCode);

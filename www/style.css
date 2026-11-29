@@ -336,3 +336,34 @@ button{font-family:inherit;cursor:pointer;border:0;background:none;color:inherit
 .on180chips.ev button{display:flex;flex-direction:column;align-items:center;gap:1px;font-size:clamp(12px,3.6vw,14px)}
 .on180chips button.off{opacity:.3}
 .on180foot{position:sticky;bottom:-18px;margin:4px -14px -18px;padding:10px 14px 16px;background:linear-gradient(#0e2f4000,#0e2f40 35%)}
+
+/* VC183: online pages, light cards on the game's own sky, no text shadows */
+#sOnline172{background:linear-gradient(180deg,rgba(12,91,142,.10),rgba(13,65,29,.18)),url('assets/world/sky0.jpg') center/cover no-repeat;justify-content:flex-start;gap:6px}
+#sOnline172 *{text-shadow:none!important}
+#sOnline172 .topbar{padding-bottom:2px}
+#sOnline172 .topbar h2{font-size:clamp(22px,6.4vw,28px);color:#fff;-webkit-text-stroke:0;text-shadow:0 1px 0 #0a3a5a99!important}
+#sOnline172 .on180coin{box-shadow:none;margin:0 auto 2px}
+.on180box{background:linear-gradient(#fffbea,#ffe9b8);border:3px solid #efaa40;box-shadow:0 3px 0 #b8742b;border-radius:24px;padding:12px 12px 16px;gap:7px;flex:0 1 auto;max-height:calc(100% - 118px);margin-bottom:max(env(safe-area-inset-bottom),10px)}
+#onHome172,#onJoin180,#onLobby172{padding-bottom:16px}
+.on180lbl{color:#873610;font-size:clamp(14px,4vw,16px);margin-top:0}
+.on180box .on172note{color:#7a4a28;font-size:clamp(12px,3.5vw,14px);line-height:1.45}
+.on180box input{background:#fff;border:2px solid #e0a040;box-shadow:none;padding:8px 10px;font-size:clamp(17px,5vw,20px)}
+.on180door{box-shadow:0 3px 0 rgba(0,0,0,.22);padding:13px 12px}
+.on180door b{font-size:clamp(19px,5.6vw,24px);text-shadow:none}
+.on180types button,.on180chips button{background:#fff;border:2px solid #e8c37a;color:#6a3a14;box-shadow:none}
+.on180types button.on{background:linear-gradient(#ffb23a,#e8651a);border-color:#fff2cf;color:#fff}
+.on180types button{padding:7px 4px;font-size:clamp(14px,4vw,16px)}.on180types button span{font-size:22px}
+.on180chips button{padding:8px 2px}.on180chips button.on{background:linear-gradient(#7cf03a,#2fae12);border-color:#fff2cf;color:#fff}
+.on180chips.tables button{display:flex;flex-direction:column;align-items:center;gap:0;line-height:1.15;padding:6px 1px}.on180chips.tables b{font-size:clamp(14px,4vw,17px)}.on180chips.tables small{font-size:clamp(10px,2.9vw,12px);font-weight:800;opacity:.9}
+.on180chips.ev button{font-size:clamp(11px,3.3vw,13px);padding:5px 2px}.on180chips.ev button span{font-size:20px}
+.on180own{display:flex;align-items:center;gap:8px}.on180own input{flex:1;min-width:0;text-align:center}.on180own span{font-weight:900;color:#873610;font-size:clamp(14px,4vw,16px);white-space:nowrap}
+.on180row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.on180step{gap:12px}.on180step b{color:#873610;text-shadow:none;font-size:28px;min-width:40px}.on180step button{width:42px;height:42px;font-size:26px;box-shadow:0 2px 0 #8a4318}
+.on180pad button{box-shadow:0 3px 0 #8a4318}
+.on180digits i{box-shadow:none}
+.on180sum span{background:#fff;border:2px solid #e8c37a;color:#6a3a14}.on180sum span.pot{background:#ffe08a;border-color:#efaa40}
+.on172p{background:#fff;border:2px solid #e8c37a}
+.on172code{border-color:#ffe9a6;box-shadow:none;text-shadow:none!important}
+.on180foot{position:sticky;bottom:-16px;margin:4px -12px -16px;padding:10px 12px 14px;background:linear-gradient(#ffe9b800,#ffe9b8 30%)}
+.on172status{box-shadow:none}
+#pOnConfirm183 .card p{margin:0;font-weight:800}
