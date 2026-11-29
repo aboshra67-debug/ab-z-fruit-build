@@ -366,7 +366,7 @@
   // Seeded radial dart scatter. The moving generation window has no grid anchors.
   function scrollCells(g, count, goal, rng) {
     var r=g.r, margin=r*1.60, top=g.topY+r*1.65;
-    var bottom=g.mouthY-r*2.35;
+    var bottom=g.mouthY-r*CLEAR_MOUTH179;   /* VC179: like the original, the hanging field sits in the upper part; the area above the funnel mouth stays empty so fruit can slide in without piling up */
     // Shape the field along the funnel and obstacle clearance envelope.
     function limit(x){
       var y=Math.min(bottom,groundY(g,x)-r*3.05);
@@ -505,6 +505,7 @@
   var HANG_CATEGORY=0x0002, NORMAL_CATEGORY=0x0001;
   var BODY_K = 1.02, DRAW_K = 2.2;       // VC166: physics circle matches the visible fruit (sprites are ~0.92 of their box) so stopped fruits touch with no visible gap
   var SLOPE_DEG166 = 30;
+  var CLEAR_MOUTH179 = 8.5;
   function geomFor(r, cfg, topBar, bottomBar) {
     var br = r * BODY_K;                                   // physics radius of a fruit
     var cwK = 1.2 + .24 * Math.max(0, 1 - ((cfg.n || 99) - 1) / 14);   // VC178: first levels get a wider mouth (1.44x fruit at level 1 easing to the original 1.2x by level 15)
