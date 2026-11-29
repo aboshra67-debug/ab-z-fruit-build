@@ -507,7 +507,8 @@
   var SLOPE_DEG166 = 30;
   function geomFor(r, cfg, topBar, bottomBar) {
     var br = r * BODY_K;                                   // physics radius of a fruit
-    var cw = Math.round(r * DRAW_K * 1.2);                 // like the original: channel is ~1.2x the fruit diameter
+    var cwK = 1.2 + .24 * Math.max(0, 1 - ((cfg.n || 99) - 1) / 14);   // VC178: first levels get a wider mouth (1.44x fruit at level 1 easing to the original 1.2x by level 15)
+    var cw = Math.round(r * DRAW_K * cwK);                 // like the original: channel is ~1.2x the fruit diameter
     var cap = cfg.cap;
     // VC153: reserve basket plus all three existing channel extensions above the controls.
     var bkW=Math.min(W*.43,cw*1.9), bkH=bkW*.618, dockY=H-bottomBar, basketRoom=bkH*(1.065-.19)+r*.12+2, extensionRoom=r*2*.98*3;   // VC170: room below the channel floor for the whole basket (it sits under the floor now)
@@ -608,7 +609,7 @@
     if(G.variant155==='classic'&&(a.gold133>G.time||b.gold133>G.time)){save.coins+=5;persist();updateCoins();}
     var items=[a,b].map(function(e){var p=e.body.position;return {kind:e.kind,x:p.x,y:p.y,angle:e.body.angle};});
     [a,b].forEach(function(e){Composite.remove(G.engine.world,e.body);G.dyn.splice(G.dyn.indexOf(e),1);e.state='collected';});
-    (G.collecting||(G.collecting=[])).push({items:items,t:0,dur:.55});
+    (G.collecting||(G.collecting=[])).push({items:items,t:0,dur:.73});
   }
   function finishPair(items) {
     var a=items[0],b=items[1];
@@ -617,7 +618,7 @@
       addFx('premiumSplash', x, y, G.r * 3.4, .36); addFx('ring',x,y,G.r*2.8,.25); if((G.combo||0)>=2)addFx('ring', x, y, G.r * 3.6, .35); else addFx('sparkle', x, y, G.r * 2.1, .35);
       for (var i = 0; i < (G.combo>=2?24:16) && G.parts.length < 160; i++) G.parts.push({ x: x, y: y, vx: (rnd() - .5) * 420, vy: -rnd() * 380 - 40, t: 0, life: .55 + rnd() * .3, c: FR[e.kind % FR.length].c, s: G.r * (.12 + rnd() * .14) });
     });
-    G.remaining -= 2; G.popped += 2; G.matchScore155=(G.matchScore155||0)+2;G.lastProgress155=G.time;G.hintAt155=G.time+18;G.hintIds155=[]; G.basketGlow = .36; G.basketBounce=.28;
+    G.remaining -= 2; G.popped += 2; G.matchScore155=(G.matchScore155||0)+2;G.lastProgress155=G.time;G.hintAt155=G.time+18;G.hintIds155=[]; G.basketGlow = .36; G.basketBounce=.18;
     G.combo = G.lastMatch != null && G.time-G.lastMatch <= 3.2 ? (G.combo||0)+1 : 1;
     G.lastMatch=G.time;
     if(G.combo>=2){addFx('ring',W/2,G.floorY-G.r,G.r*(3.5+Math.min(G.combo,8)*.25),.32);burst(W/2,G.floorY-G.r,'#e6ba68',Math.min(18,G.combo*3),G.r);}
@@ -1016,7 +1017,7 @@
     updateAction133(dt);
     refreshDefense149(false);
     if(G.freezeUntil>G.time)return;
-    G.lid166 = (G.collecting && G.collecting.some(function(cp){return cp.t>=cp.dur*.24&&cp.t<=cp.dur*.86;})) ? Math.min(1, (G.lid166||0) + dt * 9) : Math.max(0, (G.lid166||0) - dt * 8);
+    G.lid166 = (G.collecting && G.collecting.some(function(cp){return cp.t>=cp.dur*.62&&cp.t<=cp.dur*.98;})) ? Math.min(1, (G.lid166||0) + dt * 9) : Math.max(0, (G.lid166||0) - dt * 8);
     if(G.collecting) for(var ci=G.collecting.length-1;ci>=0;ci--){var cp=G.collecting[ci];cp.t+=dt;if(cp.t>=cp.dur){G.collecting.splice(ci,1);finishPair(cp.items);}}
     G.comboShow=Math.max(0,(G.comboShow||0)-dt); G.basketBounce=Math.max(0,(G.basketBounce||0)-dt); G.basketGlow = Math.max(0,(G.basketGlow||0)-dt);
     // physics
@@ -1045,8 +1046,8 @@
     G.hang.filter(function(e){return e.pendingDrop;}).forEach(function(e){if(e.caged||e.stung||e.ice||!visibleFruit(G,e)){e.pendingDrop=false;syncHangBody(G,e);return;}releaseFruit(e);});
 
     /* VC177: two fruits can bridge the narrow channel mouth and sit still (happens in the original too). After ~0.45s of rest at the mouth, give the one nearest the channel centre a small physical push toward it. No teleporting. */
-    (function(){var cx=(G.chL+G.chR)/2,jam=[];G.dyn.forEach(function(e){var q=e.body.position,inZone=q.y<G.mouthY-G.r*.4&&q.y>G.mouthY-G.r*3.2&&q.x>G.chL-G.r*2.4&&q.x<G.chR+G.r*2.4;if(inZone&&e.body.speed<.08){e.jamT=(e.jamT||0)+dt;if(e.jamT>.45)jam.push(e);}else e.jamT=0;});
-      if(jam.length){jam.sort(function(u,v){return Math.abs(v.body.position.x-cx)-Math.abs(u.body.position.x-cx);});var e=jam[0],q=e.body.position,out=q.x<cx?-1:1;e.jamN=(e.jamN||0)+1;/* lift the OUTER fruit up and slightly outward so the inner one can drop into the channel */Body.setVelocity(e.body,{x:out*.7,y:-3.2-.5*Math.min(5,e.jamN)});jam.forEach(function(o){o.jamT=-.35;});}})();
+    (function(){var cx=(G.chL+G.chR)/2,jam=[];G.dyn.forEach(function(e){var q=e.body.position,inZone=q.y<G.mouthY-G.r*.4&&q.y>G.mouthY-G.r*3.2&&q.x>G.chL-G.r*2.4&&q.x<G.chR+G.r*2.4;if(inZone&&e.body.speed<.08){e.jamT=(e.jamT||0)+dt;if(e.jamT>.25)jam.push(e);}else e.jamT=0;});
+      if(jam.length){jam.sort(function(u,v){return Math.abs(v.body.position.x-cx)-Math.abs(u.body.position.x-cx);});var e=jam[0],q=e.body.position,out=q.x<cx?-1:1;e.jamN=(e.jamN||0)+1;/* lift the OUTER fruit up and slightly outward so the inner one can drop into the channel */Body.setVelocity(e.body,{x:out*.7,y:-3.2-.5*Math.min(5,e.jamN)});jam.forEach(function(o){o.jamT=-.25;});}})();
     // merge same-kind fruits that touch
     var d = G.dyn, merged = true, guard = 0; G.chain = 0;
     while (merged && guard++ < 20) {
@@ -1421,7 +1422,7 @@
   var GRACE_S166 = 15;
   function drawBasket(g) {
     var im=IMG.ui.basket160,r=g.r,b=basketGeometry158(g),w=b.w,h=b.h,y=b.y;
-    ctx.save();ctx.translate(W/2,y);
+    ctx.save();ctx.translate(W/2,y);var pk=g.basketBounce>0?1-g.basketBounce/.18:1,ps=1+.1*Math.sin(Math.PI*clamp(pk,0,1));ctx.translate(0,h*.9);ctx.scale(ps,ps);ctx.translate(0,-h*.9);
     ctx.fillStyle='rgba(103,58,15,.19)';ctx.beginPath();ctx.ellipse(0,h*.98,w*.46,h*.08,0,0,Math.PI*2);ctx.fill();
     var loaded=im&&im.complete&&im.naturalWidth;
     if(loaded)ctx.drawImage(im,-w/2,0,w,h);
@@ -1439,13 +1440,13 @@
   function drawBasketFront170(g) {
     var im=IMG.ui.basket160,r=g.r,b=basketGeometry158(g),w=b.w,h=b.h,y=b.y;
     var loaded=im&&im.complete&&im.naturalWidth;
-    ctx.save();ctx.translate(W/2,y);
+    ctx.save();ctx.translate(W/2,y);var pk=g.basketBounce>0?1-g.basketBounce/.18:1,ps=1+.1*Math.sin(Math.PI*clamp(pk,0,1));ctx.translate(0,h*.9);ctx.scale(ps,ps);ctx.translate(0,-h*.9);
+    /* VC178: original match motion: pop in place (x1.25 for ~0.19s), short hold, then a hop in an arc (apex ~4r) into the basket while spinning (~540deg/s). */
     if(g.collecting)g.collecting.forEach(function(cp){var t=clamp(cp.t/cp.dur,0,1);cp.items.forEach(function(e,i){
-      var side=i?1:-1,sx0=e.x-W/2,sy0=e.y-y,rise=clamp(t/.34,0,1),rz=rise*rise*(3-2*rise),dk=clamp((t-.34)/.5,0,1),dz=dk*dk*(3-2*dk);
-      var topX=sx0+(side*r*.55-sx0)*rz, topY=sy0-r*.8*rz, inX=side*r*.5, inY=h*.34;
-      var xx=dk>0?topX+(inX-topX)*dz:topX, yy=dk>0?topY+(inY-topY)*dz:topY;
-      var sc=(1+.08*Math.sin(Math.min(1,t/.34)*Math.PI))*(1-.12*dz), al=1-clamp((t-.86)/.14,0,1);
-      drawSpr(kindImg(e),xx,yy,r*DRAW_K*sc,e.angle*(1-dz)+dz*side*.25,al);});});
+      var side=i?1:-1,sx0=e.x-W/2,sy0=e.y-y,inX=side*r*.5,inY=h*.34,popEnd=.26,hopStart=.42,u=clamp((t-hopStart)/(1-hopStart),0,1);
+      var sc=t<popEnd?1+.25*Math.sin(Math.PI*t/popEnd):1-.1*u*u, apex=r*4.2;
+      var xx=sx0+(inX-sx0)*u, yy=sy0+(inY-sy0)*u*u-4*apex*u*(1-u)*(1-.35*u), al=1-clamp((u-.92)/.08,0,1);
+      drawSpr(kindImg(e),xx,yy,r*DRAW_K*sc,e.angle+side*3.96*u,al);});});
     // Foreground is the actual curved front rim: lower portions of fruit are naturally occluded.
     if(loaded){ctx.save();ctx.beginPath();ctx.moveTo(-w*.47,h*.30);ctx.bezierCurveTo(-w*.36,h*.46,w*.36,h*.46,w*.47,h*.30);ctx.lineTo(w*.53,h*1.03);ctx.lineTo(-w*.53,h*1.03);ctx.closePath();ctx.clip();ctx.drawImage(im,-w/2,0,w,h);ctx.restore();}
     // Replace the artwork's original static label completely with the live progress counter.
