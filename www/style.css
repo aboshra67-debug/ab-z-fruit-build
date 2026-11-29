@@ -323,3 +323,16 @@ button{font-family:inherit;cursor:pointer;border:0;background:none;color:inherit
 .on180box input{font:inherit;font-weight:800;font-size:clamp(18px,5.2vw,22px);padding:11px 12px;border-radius:16px;border:3px solid #efaa40;background:#fffbea;color:#5a2d0c;text-align:center;width:100%;box-shadow:inset 0 3px 0 #0002;outline:0}
 .on180box input:focus{border-color:#2fae12}
 .on180coin{margin-bottom:2px}
+
+/* VC181/182: solid page background, no squashed rows, compact grids, sticky create button */
+#sOnline172{background:linear-gradient(#8fd6ff 0%,#c9ecff 38%,#f4dfae 100%);z-index:5}
+.on180box>*{flex:none}
+.on180box{gap:8px}
+.on180chips{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.on180chips.c3{grid-template-columns:repeat(3,1fr)}
+.on180chips.ev{grid-template-columns:repeat(3,1fr)}
+.on180chips button{min-width:0;padding:10px 2px;font-size:clamp(13px,3.9vw,16px);white-space:nowrap}
+.on180chips.c3 button{font-size:clamp(15px,4.4vw,18px)}
+.on180chips.ev button{display:flex;flex-direction:column;align-items:center;gap:1px;font-size:clamp(12px,3.6vw,14px)}
+.on180chips button.off{opacity:.3}
+.on180foot{position:sticky;bottom:-18px;margin:4px -14px -18px;padding:10px 14px 16px;background:linear-gradient(#0e2f4000,#0e2f40 35%)}

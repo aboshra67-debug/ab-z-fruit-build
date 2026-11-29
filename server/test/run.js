@@ -156,7 +156,7 @@ const coins = c => S.wallet(c.id).coins;
 
   // VC180: room settings chosen at creation (fruit count, action events, max players) and changed by the host in the lobby
   const k1 = new C('K1'), k2 = new C('K2'), k3 = new C('K3'), k4 = new C('K4'); for (const c of [k1, k2, k3, k4]) await c.open();
-  const hiMsg = k1.msgs.find(m => m.t === 'hi'); ok(hiMsg && hiMsg.proto === 2 && hiMsg.events.length === 6 && hiMsg.countMax === 120, 'hi carries protocol 2, events and count limits');
+  const hiMsg = k1.msgs.find(m => m.t === 'hi'); ok(hiMsg && hiMsg.proto === 3 && hiMsg.events.length === 6 && hiMsg.countMax === 120, 'hi carries protocol 3, events and count limits');
   k1.send({ t: 'create', difficulty: 'hard', style: 'action', count: 41, events: ['bee', 'monkey', 'zzz'], max: 3 }); const kc = await k1.wait('created');
   ok(kc.room.style === 'action' && kc.room.difficulty === 'hard' && kc.room.count === 42 && kc.room.max === 3, 'create stores style/difficulty/even count/max (got ' + kc.room.count + '/' + kc.room.max + ')');
   ok(kc.room.events.join() === 'monkey,bee', 'events filtered to the valid list in canonical order (got ' + kc.room.events + ')');
@@ -176,6 +176,23 @@ const coins = c => S.wallet(c.id).coins;
   await sleep(150);
   // legacy create (no settings) still works
   const l1 = new C('L1'); await l1.open(); l1.send({ t: 'create', difficulty: 'easy' }); const lc = await l1.wait('created'); ok(lc.room.count === 0 && lc.room.max === 10 && lc.room.events.length === 6, 'legacy create gets defaults'); l1.send({ t: 'leave' }); await l1.wait('left');
+
+  // VC181: entry fee and duration chosen per room
+  const f1 = new C('F1'), f2 = new C('F2'); await f1.open(); await f2.open();
+  const hi2 = f1.msgs.find(m => m.t === 'hi'); ok(hi2.proto === 3 && hi2.fees.join() === '0,50,100,200,500' && hi2.minutes.join() === '1,2,3,5,10', 'hi lists fees and minutes, protocol 3');
+  f1.send({ t: 'create', difficulty: 'easy', fee: 200, secs: 120 }); const fc = await f1.wait('created');
+  ok(fc.room.fee === 200 && fc.room.secs === 120 && fc.room.durationMs === 120000 && fc.coins === 300, 'create with fee 200 and 2 minutes (got ' + fc.room.fee + '/' + fc.room.durationMs + '/' + fc.coins + ')');
+  f2.send({ t: 'join', code: fc.code }); const fj = await f2.wait('joined'); ok(fj.coins === 300, 'guest pays the room fee 200');
+  f1.send({ t: 'settings', fee: 50 }); await f2.wait('room', m => m.room.fee === 50); ok(coins(f1) === 450 && coins(f2) === 450, 'fee lowered to 50: both refunded the difference (got ' + coins(f1) + '/' + coins(f2) + ')');
+  S.wallet(f2.id).coins = 60; f1.send({ t: 'settings', fee: 500 }); ok((await f1.wait('error', m => m.code === 'players_cant_afford')).fee === 500, 'fee change refused when a player cannot afford it');
+  ok(coins(f1) === 450 && coins(f2) === 60, 'refused change leaves wallets untouched');
+  f1.send({ t: 'settings', fee: 0, secs: 999 }); const fz = await f2.wait('room', m => m.room.fee === 0); ok(fz.room.secs === 120 && coins(f1) === 500 && coins(f2) === 110, 'free room refunds everyone, invalid secs ignored (got ' + coins(f1) + '/' + coins(f2) + ')');
+  f1.send({ t: 'settings', secs: 300 }); await f2.wait('room', m => m.room.secs === 300);
+  f1.send({ t: 'start' }); await f1.wait('start'); await f2.wait('start'); await sleep(250);
+  f1.send({ t: 'use', tool: 'blast' }); const fu = await f1.wait('used', m => m.tool === 'blast'); ok(fu.price === 0 && fu.coins === 500 && fu.pot === 0, 'tools are free in a free room');
+  f2.send({ t: 'lost', remaining: 5 }); await sleep(250); f1.send({ t: 'finish' }); const fr = await f1.wait('result', null, 5000); ok(fr.pot === 0 && coins(f1) === 500 && coins(f2) === 110, 'free room pays nothing');
+  const g1 = new C('G1'); await g1.open(); S.wallet(g1.id).coins = 120; g1.send({ t: 'create', fee: 200 }); ok((await g1.wait('error')).fee === 200, 'cannot create a room above your balance');
+  g1.send({ t: 'create', fee: 77, difficulty: 'easy' }); const g1c = await g1.wait('created'); ok(g1c.room.fee === 100, 'unknown fee falls back to 100'); g1.send({ t: 'leave' }); await g1.wait('left');
 
   // persistence
   S.saveWallets(true); const disk = JSON.parse(fs.readFileSync(path.join(tmp, 'wallets.json'), 'utf8')); ok(disk[d1.id] && disk[d1.id].coins === 600, 'wallets persisted to disk');

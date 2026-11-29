@@ -45,9 +45,15 @@ async def main():
         # speed disables small counts
         await p1.click('#onTypes180 [data-s=speed]'); await p1.click('#onCount180 [data-c="30"]'); ok(await p1.evaluate("document.querySelector('#onCount180 .on').textContent")=='50','speed keeps >= 50 fruit (30 is disabled)')
         await p1.click('#onTypes180 [data-s=action]')
+        await p1.click('#onTime181 [data-m="2"]'); await p1.click('#onFee181 [data-f="200"]')
+        await p1.screenshot(path=OUT+'/3b_create_bottom.png')
+        await p1.click('#onTime181 [data-m="2"]'); await p1.click('#onFee181 [data-f="200"]')
+        await p1.evaluate("document.getElementById('onCreate180').scrollTop=99999"); await p1.screenshot(path=OUT+'/3b_create_bottom.png')
+        ok(await p1.is_visible('#onCreate172'),'create button visible at the bottom of the form')
         await p1.click('#onCreate172'); await p1.wait_for_function(vis('onLobby172'),timeout=5000)
         code=await p1.inner_text('#onCodeBig172'); ok(len(code)==4 and code.isdigit(),'room code '+code)
-        sumtxt=await p1.inner_text('#onRoomInfo172'); ok('50' in sumtxt and '8' in sumtxt,'lobby summary shows count and max ('+sumtxt.replace('\n',' | ')+')')
+        ok((await p1.inner_text('#onCoins172'))!='' ,'coins visible')
+        sumtxt=await p1.inner_text('#onRoomInfo172'); ok('50' in sumtxt and '8' in sumtxt and '200' in sumtxt and '2' in sumtxt,'lobby summary shows count and max ('+sumtxt.replace('\n',' | ')+')')
         ok(await p1.is_visible('#onEdit180') and await p1.is_visible('#onStart172'),'host sees edit + start')
         await p1.screenshot(path=OUT+'/4_lobby_host.png')
         # p2 join through keypad

@@ -1,0 +1,8 @@
+# VC182 – create-room page redesign, duration and coin entry per room (Safe Patch)
+Changed: www/index.html (create page), www/style.css (appended rules), www/online.js, app/build.gradle (182 / 1.8.9), server/ copy (protocol 3).
+Unchanged: applicationId, signing, save keys, levels, physics, lose rule, helper buttons, solo modes.
+Layout fixes: difficulty buttons no longer collapse into an empty bar (cause: flex rows were shrunk inside the scrolling panel); count/time/coin choices are even grids (no orphan chip); solid sky background instead of the game board showing through; create button pinned at the bottom of the panel; the whole form fits one phone screen.
+New: duration chosen per room (1/2/3/5/10 min) for every type; «سرعة 60 ثانية» replaced by the type «نقاط» (most matched fruit within the chosen time); entry coins chosen per room: free / 50 / 100 / 200 / 500 (options above your balance are dimmed; the host can change it in the lobby, everyone is refunded/charged the difference, refused if someone cannot afford it); in a free room helper tools cost nothing.
+Server (Railway): per-room fee and duration, protocol 3; old apps keep working with defaults.
+Tests run: server integration 81/81 (fee per room, change in lobby with refund, refusal when a player cannot afford, free room, invalid values); verify_vc172/180/181 pass; two-browser e2e passes (create with 2 min + 200 coins, join by keypad, lobby edit, identical boards); screenshots of the form checked at 412x915.
+Not tested: two real phones; very small screens (< 360 wide) beyond the sticky button layout; balance when coins run out (no coin source besides winning yet).
