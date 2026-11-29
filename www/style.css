@@ -282,3 +282,44 @@ button{font-family:inherit;cursor:pointer;border:0;background:none;color:inherit
 
 #challenge155{top:calc(max(env(safe-area-inset-top),5px) + 40px)}
 #on172pot{background:#fff5dcdd;color:#55371c;border-radius:10px;padding:2px 8px;font-weight:800;font-size:12px;pointer-events:none;white-space:pre-line;line-height:1.35;min-width:112px;box-sizing:border-box}
+
+/* VC180: online challenge pages (entry doors, code keypad, create room, lobby) */
+#sOnline172{justify-content:flex-start;gap:8px}
+#sOnline172 .topbar{flex:none}
+.on180coin{flex:none;margin:0 auto}
+.on180box{width:min(92%,400px);flex:1 1 auto;min-height:0;display:flex;flex-direction:column;gap:10px;align-items:stretch;overflow-y:auto;overflow-x:hidden;padding:14px 14px 18px;margin-bottom:max(env(safe-area-inset-bottom),12px);background:linear-gradient(#17465ae6,#0e2f40ee);border:3px solid #ffe9a6;border-radius:26px;box-shadow:0 5px 0 #6a3a14,0 14px 32px #0009;box-sizing:border-box}
+.on180box,.on180box *{touch-action:pan-y}
+.on180box input{touch-action:manipulation}
+.on180lbl{font-weight:900;font-size:clamp(15px,4.4vw,18px);color:#ffe9a6;text-shadow:0 2px 0 #0006;margin-top:2px}
+.on180box .on172note{color:#d8eef7;font-weight:700;font-size:clamp(13px,3.8vw,15px);line-height:1.5}
+.on180door{display:flex;align-items:center;gap:12px;width:100%;padding:16px 14px;border-radius:24px;border:3px solid #fff2cf;color:#fff;text-align:start;box-shadow:0 6px 0 rgba(0,0,0,.3),0 12px 18px rgba(0,0,0,.25);pointer-events:auto}
+.on180door:active{transform:translateY(3px);box-shadow:0 3px 0 rgba(0,0,0,.3)}
+.on180door.blue{background:linear-gradient(#5ac0ff,#1f78d8)}.on180door.green{background:linear-gradient(#7cf03a,#2fae12)}
+.on180door .ic{flex:none;width:58px;height:58px;border-radius:50%;background:#ffffff38;display:flex;align-items:center;justify-content:center;font-size:32px}
+.on180door .tx{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}.on180door b{font-size:clamp(20px,6vw,26px);text-shadow:0 3px 0 rgba(0,0,0,.35)}.on180door small{font-size:clamp(12px,3.6vw,14px);font-weight:700;opacity:.95}
+.on180digits{display:flex;gap:10px;justify-content:center}
+.on180digits i{width:clamp(48px,15vw,62px);height:clamp(58px,18vw,74px);border-radius:16px;background:#fffbea;border:3px solid #efaa40;color:#5a2d0c;font-style:normal;font-weight:900;font-size:clamp(32px,10vw,44px);display:flex;align-items:center;justify-content:center;box-shadow:inset 0 3px 0 #0002}
+.on180digits i.cur{border-color:#2fae12;box-shadow:0 0 0 3px #7cf03a88}
+.on180pad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.on180pad button{height:clamp(46px,13vw,56px);border-radius:16px;background:linear-gradient(#ffe9b0,#f2b854);border:2px solid #fff2cf;color:#5a2d0c;font-weight:900;font-size:clamp(22px,6.4vw,28px);box-shadow:0 4px 0 #8a4318}
+.on180pad button:active{transform:translateY(2px);box-shadow:0 2px 0 #8a4318}.on180pad button.fn{background:linear-gradient(#ffb09a,#e5654a);color:#fff}
+.on180types{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.on180types button{padding:10px 4px;border-radius:16px;background:#ffffff1c;border:3px solid #ffffff44;color:#fff;font-weight:900;font-size:clamp(14px,4.2vw,17px);line-height:1.25;display:flex;flex-direction:column;align-items:center;gap:2px}
+.on180types button span{font-size:26px}.on180types button.on{background:linear-gradient(#ffb23a,#e8651a);border-color:#fff2cf;box-shadow:0 3px 0 #6a3a14}
+.on180chips{display:flex;flex-wrap:wrap;gap:7px}
+.on180chips button{flex:1 1 auto;min-width:54px;padding:9px 6px;border-radius:14px;background:#ffffff1c;border:2px solid #ffffff44;color:#fff;font-weight:900;font-size:clamp(14px,4.2vw,17px)}
+.on180chips button.on{background:linear-gradient(#7cf03a,#2fae12);border-color:#fff2cf}
+.on180chips button.off{opacity:.35}
+.on180chips.ev button{flex:1 1 30%;display:flex;flex-direction:column;align-items:center;gap:1px;font-size:clamp(12px,3.6vw,14px)}.on180chips.ev button span{font-size:22px}
+.on180step{display:flex;align-items:center;justify-content:center;gap:18px}
+.on180step button{width:50px;height:50px;border-radius:50%;background:linear-gradient(#ffe9b0,#f2b854);border:2px solid #fff2cf;color:#5a2d0c;font-weight:900;font-size:30px;line-height:1;box-shadow:0 4px 0 #8a4318}
+.on180step b{min-width:54px;text-align:center;font-size:34px;color:#fff;text-shadow:0 3px 0 #0006}
+.on180codewrap{display:flex;align-items:center;justify-content:center;gap:10px}
+.on180share{width:52px;height:52px;border-radius:50%;background:linear-gradient(#5ac0ff,#1f78d8);border:3px solid #fff2cf;color:#fff;font-weight:900;font-size:26px;box-shadow:0 4px 0 #0b3a78}
+.on180sum{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+.on180sum span{background:#ffffff1f;border:2px solid #ffffff3a;border-radius:12px;padding:4px 10px;font-weight:800;font-size:clamp(12px,3.6vw,14px);color:#fff}
+.on180sum span.pot{background:#ffe9a6;color:#6a3a14;border-color:#fff}
+.on172p{border:2px solid #efaa40}
+.on180box input{font:inherit;font-weight:800;font-size:clamp(18px,5.2vw,22px);padding:11px 12px;border-radius:16px;border:3px solid #efaa40;background:#fffbea;color:#5a2d0c;text-align:center;width:100%;box-shadow:inset 0 3px 0 #0002;outline:0}
+.on180box input:focus{border-color:#2fae12}
+.on180coin{margin-bottom:2px}

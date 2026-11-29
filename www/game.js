@@ -158,10 +158,10 @@
 
   function buildLevel(n, demo) {
     var cfg = LV.gen(n), rng = cfg.rng;
-    if(!demo&&ONL172&&ONL172.seed){cfg.seed=(cfg.seed^ONL172.seed)>>>0;cfg.rng=rng=LV.mulberry32(cfg.seed);} // VC172: every player in a room gets the same board
+    if(!demo&&ONL172&&ONL172.seed){cfg.seed=(cfg.seed^ONL172.seed)>>>0;cfg.rng=rng=LV.mulberry32(cfg.seed);if(ONL172.count){cfg.count=ONL172.count;cfg.types=Math.max(2,Math.min(cfg.types,Math.floor(cfg.count/2)));}} // VC172: every player in a room gets the same board; VC180: the host's fruit count
     var variant=demo?'classic':mode155, help=variant==='classic'&&!demo?assistState155(n).fails:0;
     if(variant==='action'){
-      cfg.action143.sequence=['monkey','falcon','bee','wind','spider','vortex'];cfg.action143.first=5;cfg.action143.interval=12;cfg.action143.maxAttacks=12;cfg.defense152=['cut','shield','spray','fan','anchor'];cfg.bee=1;cfg.bird=1;
+      var evSeq=(!demo&&ONL172&&ONL172.events)?ONL172.events.slice():['monkey','falcon','bee','wind','spider','vortex'];cfg.action143.sequence=evSeq;cfg.action143.first=5;cfg.action143.interval=12;cfg.action143.maxAttacks=12;cfg.defense152=['cut','shield','spray','fan','anchor'];cfg.bee=evSeq.indexOf('bee')>=0?1:0;cfg.bird=evSeq.indexOf('falcon')>=0?1:0;
     }
     if(help>=3){var ap=cfg.action143;ap.interval=Math.ceil(ap.interval*1.4);ap.first+=5;ap.maxAttacks=Math.ceil(ap.maxAttacks*.65);ap.monkeyThrows=Math.max(1,ap.monkeyThrows-1);ap.windStrength*=.75;ap.falconSpeed*=.85;cfg.hazard144.spider.count=Math.max(2,cfg.hazard144.spider.count-1);cfg.hazard144.vortex.count=Math.max(2,cfg.hazard144.vortex.count-1);}
 
@@ -1581,9 +1581,9 @@
     G.state=win?'won':'lost'; (win?SFX.win:SFX.lose)();
     if(window.ZF_ONLINE172)window.ZF_ONLINE172.gameEnded({win:win,reason:reason,remaining:Math.max(0,G.remaining|0),total:G.total|0,time:G.time,score:G.matchScore155|0});
   }
-  function onlinePrepare172(n,seed,durationMs,style){
+  function onlinePrepare172(n,seed,durationMs,style,opts){
     style=style==='speed'||style==='action'?style:'race';
-    ONL172={seed:seed>>>0,durationMs:durationMs,style:style}; rnd=LV.mulberry32((seed^0x9E3779B9)>>>0); // same random events for everyone
+    opts=opts||{};var evOk=['monkey','falcon','bee','wind','spider','vortex'],evs=Array.isArray(opts.events)?evOk.filter(function(k){return opts.events.indexOf(k)>=0;}):null;ONL172={seed:seed>>>0,durationMs:durationMs,style:style,count:(+opts.count>=20&&+opts.count<=120)?(+opts.count)&~1:0,events:evs&&evs.length?evs:null}; // VC180: room settings (fruit count, action events) rnd=LV.mulberry32((seed^0x9E3779B9)>>>0); // same random events for everyone
     startLevel(n,style==='race'?'online':style); G.online172=style; G.state='wait'; $('hud').classList.add('online172'); return G;
   }
   function onlineGo172(){ if(G&&G.online172&&G.state==='wait'){G.state='play';G.time=0;} }

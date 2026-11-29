@@ -8,6 +8,8 @@
 
   var STR = {
     ar: {
+      feePot: 'دخول {fee} · جايزة {pot}', goJoin: 'ادخل بكود', goJoinS: 'عندك كود غرفة من صاحبك؟', goCreate: 'أنشئ غرفة', goCreateS: 'اختار النوع والفاكهة والأحداث وادعي أصحابك', typeLbl: 'نوع التحدي', countLbl: 'عدد الفاكهة', evLbl: 'أحداث الأكشن', maxLbl: 'أقصى عدد لاعبين', auto: 'تلقائي', fruitN: '{n} فاكهة', joinLbl2: 'اكتب كود الغرفة', createGo: 'أنشئ الغرفة', saveGo: 'احفظ التعديل', editSet: 'تعديل الإعدادات', share: 'شارك الكود', shareTxt: 'ادخل تحدي AB Z Fruit معايا! كود الغرفة: {code}', copied: 'اتنسخ الكود', playersN: 'اللاعبين ({n}/{max})', joinFee: 'الدخول {fee} عملة · رصيدك {coins}', feeInfo: 'الدخول {fee} عملة لكل لاعب. الجايزة: الأول 60٪ والتاني 30٪ والتالت 10٪ (لو لاعبين اتنين الفايز ياخد الكل).', autoCount: 'عدد تلقائي', oldServer: 'السيرفر محتاج تحديث، جرّب بعد شوية', maxN: '{n} لاعبين',
+      ev_monkey: 'القرد', ev_falcon: 'الصقر', ev_bee: 'النحلة', ev_wind: 'الرياح', ev_spider: 'العنكبوت', ev_vortex: 'الدوامة',
       title: 'تحدي أونلاين', name: 'اسمك', diff: 'الصعوبة', easy: 'سهل', medium: 'متوسط', hard: 'صعب', create: 'إنشاء غرفة', joinLbl: 'أو ادخل غرفة بالكود', join: 'ادخل',
       note: 'الدخول {fee} عملة. الفايز ياخد الجايزة، وكل اللاعبين بيلعبوا نفس المستوى.', connecting: 'جاري الاتصال بالسيرفر...', offline: 'مفيش اتصال، بنحاول تاني...',
       code: 'كود الغرفة', info: '{style} · المستوى {lvl} · {min} دقيقة · الدخول {fee} عملة · الجايزة {pot}', start: 'ابدأ', waitHost: 'في انتظار صاحب الغرفة يبدأ...', leave: 'خروج', host: 'صاحب الغرفة', offlineP: 'غير متصل',
@@ -19,6 +21,8 @@
       c_host_left: 'صاحب الغرفة خرج، والعملات رجعت', c_idle: 'الغرفة اتقفلت لعدم النشاط، والعملات رجعت', c_empty: 'الغرفة اتقفلت', badName: 'اكتب اسمك الأول', badCode: 'اكتب كود من 4 أرقام'
     },
     en: {
+      feePot: 'Entry {fee} · Prize {pot}', goJoin: 'Join with a code', goJoinS: 'Got a room code from a friend?', goCreate: 'Create a room', goCreateS: 'Pick the type, fruit and events, then invite friends', typeLbl: 'Challenge type', countLbl: 'Fruit count', evLbl: 'Action events', maxLbl: 'Max players', auto: 'Auto', fruitN: '{n} fruit', joinLbl2: 'Enter the room code', createGo: 'Create room', saveGo: 'Save changes', editSet: 'Edit settings', share: 'Share code', shareTxt: 'Join my AB Z Fruit challenge! Room code: {code}', copied: 'Code copied', playersN: 'Players ({n}/{max})', joinFee: 'Entry {fee} coins · Balance {coins}', feeInfo: 'Entry {fee} coins per player. Prize: 1st 60%, 2nd 30%, 3rd 10% (with two players the winner takes all).', autoCount: 'Auto count', oldServer: 'The server needs an update, try again later', maxN: '{n} players',
+      ev_monkey: 'Monkey', ev_falcon: 'Falcon', ev_bee: 'Bee', ev_wind: 'Wind', ev_spider: 'Spider', ev_vortex: 'Vortex',
       title: 'Online challenge', name: 'Your name', diff: 'Difficulty', easy: 'Easy', medium: 'Medium', hard: 'Hard', create: 'Create room', joinLbl: 'Or join with a code', join: 'Join',
       note: 'Entry {fee} coins. The winner takes the prize; everyone plays the same level.', connecting: 'Connecting...', offline: 'No connection, retrying...',
       code: 'Room code', info: '{style} · Level {lvl} · {min} min · Entry {fee} · Prize {pot}', start: 'Start', waitHost: 'Waiting for the host to start...', leave: 'Leave', host: 'Host', offlineP: 'offline',
@@ -39,6 +43,9 @@
   var ws = null, wantConn = false, retry = 0, retryT = null, connected = false;
   var coins = 0, fee = 100, mePub = '', room = null, view = 'home', diff = 'medium', inGame = false, gameOver = false, cfgInfo = null;
   var lastProg = 0, countT = null, startedLocal = false, curStyle = 'race';
+  var EVENTS = ['monkey', 'falcon', 'bee', 'wind', 'spider', 'vortex'], EV_ICON = { monkey: '🐒', falcon: '🦅', bee: '🐝', wind: '💨', spider: '🕷️', vortex: '🌀' };
+  var TYPE_ICON = { race: '🏁', speed: '⚡', action: '💥' }, COUNTS = [0, 30, 50, 80, 120], serverProto = 0, speedMin = 50, codeBuf = '', editing = false;
+  var form = { style: 'race', difficulty: 'medium', count: 0, events: EVENTS.slice(), max: 10 };
   var prices = { hand: 0, trash: 10, swap: 10, shuffle: 10, freeze: 15, plus: 15, blast: 20 }, pending = null, pendingT = null, potNow = 0;
 
   function deviceId() {
@@ -50,6 +57,7 @@
     }
     return d;
   }
+  function proto2() { return serverProto >= 2; }
   function myName() { return ($('onName172').value || '').trim().slice(0, 14); }
 
   /* ---------- connection ---------- */
@@ -80,33 +88,91 @@
   /* ---------- views ---------- */
   function setView(v) {
     view = v;
-    $('onHome172').classList.toggle('hidden', v !== 'home');
-    $('onLobby172').classList.toggle('hidden', v !== 'lobby');
+    ['home', 'join', 'create', 'lobby'].forEach(function (k) { var el = k === 'home' ? $('onHome172') : k === 'join' ? $('onJoin180') : k === 'create' ? $('onCreate180') : $('onLobby172'); el.classList.toggle('hidden', v !== k); });
+    $('onTitle172').textContent = v === 'join' ? T('goJoin') : v === 'create' ? (editing ? T('editSet') : T('goCreate')) : v === 'lobby' ? T('code') : T('title');
+    $('onCoins172').parentNode.classList.toggle('hidden', v === 'lobby');
   }
-  function renderCoins() { $('onCoins172').textContent = coins; }
+  function renderCoins() { $('onCoins172').textContent = coins; if (view === 'join') renderJoinFee(); }
+  function renderJoinFee() { $('onJoinFee180').textContent = T('joinFee', { fee: fee, coins: coins }); }
   function applyTexts() {
     $('onTitle172').textContent = T('title'); $('onNameLbl172').textContent = T('name'); $('onDiffLbl172').textContent = T('diff');
-    $('onCreate172').textContent = T('create'); $('onJoinLbl172').textContent = T('joinLbl'); $('onJoin172').textContent = T('join');
-    $('onNote172').textContent = T('note', { fee: fee }); $('onStart172').textContent = T('start'); $('onLeave172').textContent = T('leave');
-    ['easy', 'medium', 'hard'].forEach(function (d) { document.querySelectorAll('.on172seg [data-d="' + d + '"]').forEach(function (b) { b.textContent = T(d); }); });
-    document.querySelectorAll('#onStyleHost172 [data-s]').forEach(function (b) { b.textContent = T(b.getAttribute('data-s')); }); $('onLeaveYes172').textContent = T('yes'); $('onLeaveNo172').textContent = T('no'); $('onResultTitle172').textContent = T('result'); $('onResultOk172').textContent = T('ok');
+    $('onGoJoinT180').textContent = T('goJoin'); $('onGoJoinS180').textContent = T('goJoinS'); $('onGoCreateT180').textContent = T('goCreate'); $('onGoCreateS180').textContent = T('goCreateS');
+    $('onJoinLbl172').textContent = T('joinLbl2'); $('onJoin172').textContent = T('join'); $('onTypeLbl180').textContent = T('typeLbl'); $('onCountLbl180').textContent = T('countLbl'); $('onEvLbl180').textContent = T('evLbl'); $('onMaxLbl180').textContent = T('maxLbl');
+    $('onNote172').textContent = T('note', { fee: fee }); $('onFeeInfo180').textContent = T('feeInfo', { fee: fee }); $('onStart172').textContent = T('start'); $('onLeave172').textContent = T('leave'); $('onEdit180').textContent = T('editSet');
+    $('onCreate172').textContent = editing ? T('saveGo') : T('createGo');
+    ['easy', 'medium', 'hard'].forEach(function (d) { document.querySelectorAll('#onDiff180 [data-d="' + d + '"]').forEach(function (b) { b.textContent = T(d); }); });
+    document.querySelectorAll('#onTypes180 [data-s]').forEach(function (b) { var k = b.getAttribute('data-s'); b.innerHTML = '<span>' + TYPE_ICON[k] + '</span>' + esc(T(k)); });
+    $('onLeaveYes172').textContent = T('yes'); $('onLeaveNo172').textContent = T('no'); $('onResultTitle172').textContent = T('result'); $('onResultOk172').textContent = T('ok');
+    buildPad(); renderForm();
   }
-  function markDiff(d) { document.querySelectorAll('.on172seg [data-d]').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-d') === d); }); }
+
+  /* ---------- code keypad ---------- */
+  function buildPad() {
+    var pad = $('onPad180'); if (pad.dataset.built) return; pad.dataset.built = '1';
+    var keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'C', '0', '⌫'];
+    pad.innerHTML = keys.map(function (k) { return '<button type="button" data-k="' + k + '"' + (k === 'C' || k === '⌫' ? ' class="fn"' : '') + '>' + k + '</button>'; }).join('');
+    pad.addEventListener('click', function (ev) {
+      var b = ev.target.closest('button'); if (!b) return; var k = b.getAttribute('data-k');
+      if (k === 'C') codeBuf = ''; else if (k === '⌫') codeBuf = codeBuf.slice(0, -1); else if (codeBuf.length < 4) codeBuf += k;
+      renderDigits();
+    });
+  }
+  function renderDigits() {
+    var boxes = $('onDigits180').children;
+    for (var i = 0; i < 4; i++) { boxes[i].textContent = codeBuf[i] || ''; boxes[i].classList.toggle('cur', i === Math.min(codeBuf.length, 3)); }
+  }
+
+  /* ---------- create-room form ---------- */
+  function normForm() {
+    form.count = +form.count || 0;
+    if (form.style === 'speed' && form.count > 0 && form.count < speedMin) form.count = speedMin;
+    if (!form.events.length) form.events = EVENTS.slice();
+    var lo = editing && room ? Math.max(2, room.players.length) : 2; form.max = Math.max(lo, Math.min(10, form.max | 0 || 10));
+  }
+  function renderForm() {
+    normForm();
+    document.querySelectorAll('#onTypes180 [data-s]').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-s') === form.style); });
+    $('onTypeDesc180').textContent = T('d_' + form.style);
+    document.querySelectorAll('#onDiff180 [data-d]').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-d') === form.difficulty); });
+    $('onCount180').innerHTML = COUNTS.map(function (c) {
+      var dis = form.style === 'speed' && c > 0 && c < speedMin;
+      return '<button type="button" data-c="' + c + '" class="' + (form.count === c ? 'on' : '') + (dis ? ' off' : '') + '">' + (c ? c : esc(T('auto'))) + '</button>';
+    }).join('');
+    $('onEvWrap180').classList.toggle('hidden', form.style !== 'action');
+    $('onEv180').innerHTML = EVENTS.map(function (k) { return '<button type="button" data-e="' + k + '" class="' + (form.events.indexOf(k) >= 0 ? 'on' : '') + '"><span>' + EV_ICON[k] + '</span>' + esc(T('ev_' + k)) + '</button>'; }).join('');
+    $('onMaxVal180').textContent = form.max;
+    $('onCreate172').textContent = editing ? T('saveGo') : T('createGo');
+  }
+  function formPayload() { return { difficulty: form.difficulty, style: form.style, count: form.count, events: form.events.slice(), max: form.max }; }
+  function openCreate(edit) {
+    editing = !!edit;
+    if (edit && room) form = { style: room.style || 'race', difficulty: room.difficulty || 'medium', count: room.count || 0, events: (room.events || EVENTS).slice(), max: room.max || 10 };
+    renderForm(); setView('create');
+  }
+  function shareCode() {
+    if (!room) return; var txt = T('shareTxt', { code: room.code });
+    if (window.AndroidBridge && window.AndroidBridge.share) window.AndroidBridge.share(txt);
+    else if (navigator.share) navigator.share({ text: txt }).catch(function () { });
+    else if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(room.code).then(function () { toast(T('copied')); }, function () { });
+  }
 
   function renderLobby() {
     if (!room) return;
     $('onCodeBig172').textContent = room.code;
-    var n = room.players.length, mins = Math.round(room.durationMs / 60000 * 10) / 10;
-    $('onRoomInfo172').textContent = T('info', { style: T(room.style || 'race'), lvl: room.level, min: mins, fee: room.fee, pot: n * room.fee });
+    var n = room.players.length, mins = Math.round(room.durationMs / 60000 * 10) / 10, st = room.style || 'race';
+    var chips = ['<span>' + TYPE_ICON[st] + ' ' + esc(T(st)) + '</span>', '<span>' + esc(T(room.difficulty || 'medium')) + '</span>', '<span>' + esc(room.count ? T('fruitN', { n: room.count }) : T('autoCount')) + '</span>', '<span>⏱ ' + mins + ' ' + (lang() === 'ar' ? 'د' : 'min') + '</span>', '<span>' + esc(T('maxN', { n: room.max || 10 })) + '</span>'];
+    if (st === 'action') chips.push('<span>' + (room.events || EVENTS).map(function (k) { return EV_ICON[k]; }).join(' ') + '</span>');
+    chips.push('<span class="pot">🪙 ' + T('feePot', { fee: room.fee, pot: n * room.fee }) + '</span>');
+    $('onRoomInfo172').innerHTML = chips.join('');
+    $('onStyleDesc172').textContent = T('d_' + st);
     var amHost = room.players.some(function (p) { return p.id === mePub && p.host; });
-    $('onDiffHost172').classList.toggle('hidden', !amHost); markDiff(room.difficulty);
-    $('onStyleHost172').classList.toggle('hidden', !amHost); document.querySelectorAll('#onStyleHost172 [data-s]').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-s') === room.style); });
-    $('onStyleLbl172').textContent = amHost ? T('style') : T('style') + ': ' + T(room.style || 'race'); $('onStyleDesc172').textContent = T('d_' + (room.style || 'race'));
+    $('onEdit180').classList.toggle('hidden', !amHost);
+    $('onPlayersLbl180').textContent = T('playersN', { n: n, max: room.max || 10 });
     $('onPlayers172').innerHTML = room.players.map(function (p) {
       return '<div class="on172p' + (p.id === mePub ? ' me' : '') + '"><span>' + esc(p.name) + (p.host ? ' <i>👑 ' + T('host') + '</i>' : '') + '</span>' + (p.online ? '' : '<em>' + T('offlineP') + '</em>') + '</div>';
     }).join('');
     var online = room.players.filter(function (p) { return p.online; }).length;
-    var st = $('onStart172'); st.classList.toggle('hidden', !amHost); st.classList.toggle('dis', online < 2);
+    var stb = $('onStart172'); stb.classList.toggle('hidden', !amHost); stb.classList.toggle('dis', online < 2);
     $('onWaitHost172').classList.toggle('hidden', amHost); $('onWaitHost172').textContent = T('waitHost');
   }
 
@@ -135,17 +201,17 @@
   }
   function onMsg(m) {
     switch (m.t) {
-      case 'hi': fee = m.fee || fee; cfgInfo = m; break;
+      case 'hi': fee = m.fee || fee; cfgInfo = m; serverProto = m.proto || 1; speedMin = m.speedCountMin || 50; break;
       case 'welcome': coins = m.coins; fee = m.fee || fee; mePub = m.pub || mePub; if (m.prices) prices = m.prices; renderCoins(); applyTexts(); break;
       case 'wallet': coins = m.coins; renderCoins(); break;
-      case 'created': case 'joined': room = m.room; coins = m.coins; renderCoins(); setView('lobby'); renderLobby(); break;
+      case 'created': case 'joined': room = m.room; coins = m.coins; editing = false; renderCoins(); setView('lobby'); renderLobby(); break;
       case 'room': room = m.room; potNow = m.room.pot || potNow; if (view === 'lobby') renderLobby(); renderStand(); break;
       case 'used': onUsed(m); break;
       case 'start': onStart(m); break;
       case 'timeup': if (inGame && !gameOver && window.ZF && window.ZF.G && window.ZF.G.state === 'play') window.ZF.endLevel(false); break;
       case 'result': onResult(m); break;
-      case 'closed': toast(T('c_' + m.reason) === 'c_' + m.reason ? T('c_empty') : T('c_' + m.reason)); room = null; if (inGame) { stopGameUi(); goHome(); } else { setView('home'); } break;
-      case 'left': room = null; coins = m.coins != null ? m.coins : coins; renderCoins(); if (!inGame) setView('home'); break;
+      case 'closed': toast(T('c_' + m.reason) === 'c_' + m.reason ? T('c_empty') : T('c_' + m.reason)); room = null; if (inGame) { stopGameUi(); goHome(); } else { codeBuf = ''; setView('home'); } break;
+      case 'left': room = null; coins = m.coins != null ? m.coins : coins; renderCoins(); if (!inGame) { codeBuf = ''; setView('home'); } break;
       case 'error': if (pending && m.tool === pending.kind) { clearTimeout(pendingT); pending = null; } if (m.code !== 'too_fast') toast(errMsg(m)); break;
     }
   }
@@ -158,7 +224,7 @@
     var dur = m.durationMs - Math.max(0, elapsed);
     if (dur < 5000) { return; }
     inGame = true; gameOver = false; lastProg = 0; startedLocal = false;
-    curStyle = m.style || 'race'; window.ZF.onlinePrepare(m.level, m.seed, dur, curStyle); setToolLabels(true); pending = null;
+    curStyle = m.style || 'race'; window.ZF.onlinePrepare(m.level, m.seed, dur, curStyle, { count: m.count || 0, events: m.events || null }); setToolLabels(true); pending = null;
     renderStand();
     var wait = Math.max(0, -elapsed), t0 = Date.now();
     clearInterval(countT);
@@ -231,12 +297,15 @@
 
   /* ---------- public API ---------- */
   function open() {
-    applyTexts(); $('onName172').value = LS.get('zf_online_name') || ''; renderCoins(); markDiff(diff);
+    applyTexts(); $('onName172').value = LS.get('zf_online_name') || ''; renderCoins();
+    editing = false; codeBuf = ''; renderDigits();
     if (!room) setView('home'); else { setView('lobby'); renderLobby(); }
     connect(); setStatus();
   }
   function back() {
     if (view === 'lobby' && room) { send({ t: 'leave' }); return 'ok'; }
+    if (view === 'create' && editing) { editing = false; setView('lobby'); renderLobby(); return 'ok'; }
+    if (view === 'join' || view === 'create') { editing = false; setView('home'); return 'ok'; }
     wantConn = false; window.ZF.menu(); return 'ok';
   }
   function gameClosed() { // game.js showMenu(): leaving a running match counts as a forfeit
@@ -248,30 +317,38 @@
   document.addEventListener('DOMContentLoaded', function () { wire(); });
   if (document.readyState !== 'loading') wire();
   var wired = false;
+  function needName() { var nm = myName(); if (!nm) { toast(T('badName')); return null; } LS.set('zf_online_name', nm); return nm; }
   function wire() {
     if (wired || !$('onBack172')) return; wired = true;
     $('onBack172').addEventListener('click', function () { back(); });
-    document.querySelectorAll('.on172seg [data-d]').forEach(function (b) {
-      b.addEventListener('click', function () {
-        diff = b.getAttribute('data-d'); markDiff(diff);
-        if (view === 'lobby' && room) send({ t: 'difficulty', difficulty: diff });
-      });
+    $('onGoJoin180').addEventListener('click', function () { if (!needName()) return; codeBuf = ''; renderDigits(); setView('join'); renderJoinFee(); });
+    $('onGoCreate180').addEventListener('click', function () { if (!needName()) return; openCreate(false); });
+    $('onTypes180').addEventListener('click', function (ev) { var b = ev.target.closest('[data-s]'); if (!b) return; form.style = b.getAttribute('data-s'); renderForm(); });
+    $('onDiff180').addEventListener('click', function (ev) { var b = ev.target.closest('[data-d]'); if (!b) return; form.difficulty = b.getAttribute('data-d'); renderForm(); });
+    $('onCount180').addEventListener('click', function (ev) { var b = ev.target.closest('[data-c]'); if (!b || b.classList.contains('off')) return; form.count = +b.getAttribute('data-c'); renderForm(); });
+    $('onEv180').addEventListener('click', function (ev) {
+      var b = ev.target.closest('[data-e]'); if (!b) return; var k = b.getAttribute('data-e'), i = form.events.indexOf(k);
+      if (i >= 0) { if (form.events.length > 1) form.events.splice(i, 1); } else form.events.push(k);
+      form.events = EVENTS.filter(function (x) { return form.events.indexOf(x) >= 0; }); renderForm();
     });
-    document.querySelectorAll('#onStyleHost172 [data-s]').forEach(function (b) {
-      b.addEventListener('click', function () { if (view === 'lobby' && room) send({ t: 'style', style: b.getAttribute('data-s') }); });
-    });
+    $('onMaxMinus180').addEventListener('click', function () { form.max--; renderForm(); });
+    $('onMaxPlus180').addEventListener('click', function () { form.max++; renderForm(); });
     $('onCreate172').addEventListener('click', function () {
-      var nm = myName(); if (!nm) return toast(T('badName'));
-      LS.set('zf_online_name', nm); if (!connected) return toast(T('connecting'));
-      sendHello(); send({ t: 'create', difficulty: diff, style: 'race' });
+      if (!connected) return toast(T('connecting'));
+      if (!proto2()) return toast(T('oldServer'));
+      normForm();
+      if (editing) { send(Object.assign({ t: 'settings' }, formPayload())); editing = false; setView('lobby'); if (room) renderLobby(); return; }
+      var nm = needName(); if (!nm) return;
+      sendHello(); send(Object.assign({ t: 'create' }, formPayload()));
     });
     $('onJoin172').addEventListener('click', function () {
-      var nm = myName(); if (!nm) return toast(T('badName'));
-      var c = ($('onCode172').value || '').trim(); if (!/^\d{4}$/.test(c)) return toast(T('badCode'));
-      LS.set('zf_online_name', nm); if (!connected) return toast(T('connecting'));
-      sendHello(); send({ t: 'join', code: c });
+      var nm = needName(); if (!nm) return;
+      if (!/^\d{4}$/.test(codeBuf)) return toast(T('badCode'));
+      if (!connected) return toast(T('connecting'));
+      sendHello(); send({ t: 'join', code: codeBuf });
     });
-    $('onCode172').addEventListener('input', function () { this.value = this.value.replace(/\D/g, '').slice(0, 4); });
+    $('onEdit180').addEventListener('click', function () { openCreate(true); });
+    $('onShare180').addEventListener('click', shareCode);
     $('onStart172').addEventListener('click', function () { if (room && room.players.filter(function (p) { return p.online; }).length < 2) return toast(T('need2')); send({ t: 'start' }); });
     $('onLeave172').addEventListener('click', function () { send({ t: 'leave' }); });
     $('on172exit').addEventListener('click', askLeave);

@@ -65,26 +65,49 @@
   <!-- VC172 online challenge -->
   <div class="screen hidden" id="sOnline172">
     <div class="topbar"><button class="ib" id="onBack172"><img src="assets/ui/back.png" alt=""></button><h2 id="onTitle172">تحدي أونلاين</h2><span class="sp"></span></div>
-    <div class="on172box" id="onHome172">
-      <div class="pill on172coins"><img src="assets/el/coin.png" alt=""><b id="onCoins172">0</b></div>
-      <div class="on172lbl" id="onNameLbl172">اسمك</div>
+    <div class="on180coin pill"><img src="assets/el/coin.png" alt=""><b id="onCoins172">0</b></div>
+    <!-- VC180 page 1: two entry buttons -->
+    <div class="on180box" id="onHome172">
+      <div class="on180lbl" id="onNameLbl172">اسمك</div>
       <input id="onName172" maxlength="14" autocomplete="off" spellcheck="false">
-      <div class="on172lbl" id="onDiffLbl172">الصعوبة</div>
-      <div class="seg on172seg"><button data-d="easy">سهل</button><button data-d="medium" class="on">متوسط</button><button data-d="hard">صعب</button></div>
-      <button class="big green" id="onCreate172">إنشاء غرفة</button>
-      <div class="on172lbl" id="onJoinLbl172">أو ادخل غرفة بالكود</div>
-      <div class="on172join"><input id="onCode172" inputmode="numeric" maxlength="4" placeholder="0000" autocomplete="off"><button class="big orange" id="onJoin172">ادخل</button></div>
+      <button class="on180door blue" id="onGoJoin180" type="button"><span class="ic">🔑</span><span class="tx"><b id="onGoJoinT180">ادخل بكود</b><small id="onGoJoinS180"></small></span></button>
+      <button class="on180door green" id="onGoCreate180" type="button"><span class="ic">🏠</span><span class="tx"><b id="onGoCreateT180">أنشئ غرفة</b><small id="onGoCreateS180"></small></span></button>
       <p class="on172note" id="onNote172"></p>
     </div>
-    <div class="on172box hidden" id="onLobby172">
-      <div class="on172code" id="onCodeBig172">0000</div>
-      <div class="on172lbl" id="onRoomInfo172"></div>
-      <div class="seg on172seg hidden" id="onDiffHost172"><button data-d="easy">سهل</button><button data-d="medium">متوسط</button><button data-d="hard">صعب</button></div>
-      <div class="on172lbl" id="onStyleLbl172"></div><div class="seg on172seg hidden" id="onStyleHost172"><button data-s="race">سباق</button><button data-s="speed">سرعة 60 ثانية</button><button data-s="action">أكشن</button></div><p class="on172note" id="onStyleDesc172"></p>
+    <!-- VC180 page 2: join with a code -->
+    <div class="on180box hidden" id="onJoin180">
+      <div class="on180lbl" id="onJoinLbl172">اكتب كود الغرفة</div>
+      <div class="on180digits" id="onDigits180" dir="ltr"><i></i><i></i><i></i><i></i></div>
+      <div class="on180pad" id="onPad180" dir="ltr"></div>
+      <p class="on172note" id="onJoinFee180"></p>
+      <button class="big orange" id="onJoin172">ادخل</button>
+    </div>
+    <!-- VC180 page 3: create a room (also used by the host to edit the settings in the lobby) -->
+    <div class="on180box hidden" id="onCreate180">
+      <div class="on180lbl" id="onTypeLbl180">نوع التحدي</div>
+      <div class="on180types" id="onTypes180"><button type="button" data-s="race"></button><button type="button" data-s="speed"></button><button type="button" data-s="action"></button></div>
+      <p class="on172note" id="onTypeDesc180"></p>
+      <div class="on180lbl" id="onDiffLbl172">الصعوبة</div>
+      <div class="seg on172seg" id="onDiff180"><button type="button" data-d="easy">سهل</button><button type="button" data-d="medium" class="on">متوسط</button><button type="button" data-d="hard">صعب</button></div>
+      <div class="on180lbl" id="onCountLbl180">عدد الفاكهة</div>
+      <div class="on180chips" id="onCount180"></div>
+      <div id="onEvWrap180"><div class="on180lbl" id="onEvLbl180">أحداث الأكشن</div><div class="on180chips ev" id="onEv180"></div></div>
+      <div class="on180lbl" id="onMaxLbl180">أقصى عدد لاعبين</div>
+      <div class="on180step" dir="ltr"><button type="button" id="onMaxMinus180">−</button><b id="onMaxVal180">10</b><button type="button" id="onMaxPlus180">+</button></div>
+      <p class="on172note" id="onFeeInfo180"></p>
+      <button class="big green" id="onCreate172">أنشئ الغرفة</button>
+    </div>
+    <!-- VC180 page 4: lobby -->
+    <div class="on180box hidden" id="onLobby172">
+      <div class="on180codewrap"><div class="on172code" id="onCodeBig172">0000</div><button class="on180share" id="onShare180" type="button">↗</button></div>
+      <div class="on180sum" id="onRoomInfo172"></div>
+      <p class="on172note" id="onStyleDesc172"></p>
+      <button class="big blue hidden" id="onEdit180" type="button">تعديل الإعدادات</button>
+      <div class="on180lbl" id="onPlayersLbl180"></div>
       <div class="on172list" id="onPlayers172"></div>
       <p class="on172note" id="onWaitHost172"></p>
       <button class="big green" id="onStart172">ابدأ</button>
-      <button class="big blue" id="onLeave172">خروج</button>
+      <button class="big orange" id="onLeave172">خروج</button>
     </div>
     <div class="on172status hidden" id="onConn172"></div>
   </div>
