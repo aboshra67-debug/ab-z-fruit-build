@@ -1,7 +1,7 @@
-name: Build VC180 (test-key signed)
+name: Build VC181 (test-key signed)
 on:
   push:
-    branches: [ vc180-build ]
+    branches: [ vc181-build ]
 permissions:
   contents: write
 jobs:
@@ -23,20 +23,20 @@ jobs:
       - name: Verify and collect
         run: |
           mkdir -p out
-          cp app/build/outputs/apk/debug/app-debug.apk out/ABZFruit_VC180.apk
+          cp app/build/outputs/apk/debug/app-debug.apk out/ABZFruit_VC181.apk
           BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
-          { echo "== apksigner verify"; $BT/apksigner verify --verbose --print-certs out/ABZFruit_VC180.apk;
-            echo "== zipalign -c 4"; $BT/zipalign -c -v 4 out/ABZFruit_VC180.apk | tail -3;
-            echo "== badging"; $BT/aapt2 dump badging out/ABZFruit_VC180.apk | grep -E "^package|sdkVersion|targetSdk";
-            echo "== sha256"; sha256sum out/ABZFruit_VC180.apk; } > out/VERIFY_VC180.txt 2>&1 || true
-          cat out/VERIFY_VC180.txt
+          { echo "== apksigner verify"; $BT/apksigner verify --verbose --print-certs out/ABZFruit_VC181.apk;
+            echo "== zipalign -c 4"; $BT/zipalign -c -v 4 out/ABZFruit_VC181.apk | tail -3;
+            echo "== badging"; $BT/aapt2 dump badging out/ABZFruit_VC181.apk | grep -E "^package|sdkVersion|targetSdk";
+            echo "== sha256"; sha256sum out/ABZFruit_VC181.apk; } > out/VERIFY_VC181.txt 2>&1 || true
+          cat out/VERIFY_VC181.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: ABZFruit-VC180
+          name: ABZFruit-VC181
           path: out/*
       - name: Commit result back to this branch
         run: |
           git config user.name "build-bot"; git config user.email "build-bot@users.noreply.github.com"
-          git add -f out/ABZFruit_VC180.apk out/VERIFY_VC180.txt
-          git commit -m "VC180 build output (CI)"
-          git push origin HEAD:vc180-build
+          git add -f out/ABZFruit_VC181.apk out/VERIFY_VC181.txt
+          git commit -m "VC181 build output (CI)"
+          git push origin HEAD:vc181-build

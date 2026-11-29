@@ -520,7 +520,7 @@
     // Five monotonic terrain profiles. Both slopes always lead downhill to the same mouth.
     // Keep the four-slot channel geometry and the integration/feed algorithms unchanged.
     var profile = [[1,1],[1.15,.94],[.94,1.15],[1.12,1.12],[.91,.91]][cfg.layout || 0];
-    var g = { divider: cfg.divider ? {x:W/2,w:Math.max(14,r*.45),bottom:topBar+24+(mouthY-topBar-24)*.48} : null, cw: cw, chL: W / 2 - cw / 2, chR: W / 2 + cw / 2, floorY: floorBase, floorBase: floorBase, dockY:dockY, mouthY: mouthY, slopeTopY: mouthY - slopeRise*profile[0], slopeRightY: mouthY - slopeRise*profile[1], topY: topBar + 24 };
+    var g = { divider: cfg.divider ? {x:W/2,w:Math.max(14,r*.45),bottom:topBar+24+(mouthY-topBar-24)*.40} : null, cw: cw, chL: W / 2 - cw / 2, chR: W / 2 + cw / 2, floorY: floorBase, floorBase: floorBase, dockY:dockY, mouthY: mouthY, slopeTopY: mouthY - slopeRise*profile[0], slopeRightY: mouthY - slopeRise*profile[1], topY: topBar + 24 };
     return g;
   }
   function genCells(g, r, rng, f) {          // blue-noise (Poisson-disc) scatter over the sky, like the original

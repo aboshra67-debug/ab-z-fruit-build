@@ -14,6 +14,7 @@
 
   function evenInt(x) { x = Math.round(x); return x % 2 ? x + 1 : x; }
 
+  var DIVIDER_EARLY181=[8,12,15,19,23,26,30,34,37,41,45,50,55,60];
   function genLevel(n) {
     n = Math.max(1, Math.min(MAX_LEVEL, n | 0));
     // VC152: seven deterministic progression bands, counts include the offscreen reserve.
@@ -49,10 +50,10 @@
     if (boss) { cfg.wood = Math.min(5, cfg.wood + 1); cfg.bomb += 1; cfg.cage += 1; }
     if(n<=50){cfg.wood=Math.min(cfg.wood,1);cfg.rock=Math.min(cfg.rock,1);cfg.cage=Math.min(cfg.cage,1);cfg.ice=Math.min(cfg.ice,1);cfg.mystery=0;cfg.bomb=Math.min(cfg.bomb,1);}
     // Count real physical barriers, including the optional divider. Alternate wood and rock.
-    cfg.divider=barrierCount>=3 && n>=21 && n%5===0;
+    cfg.divider=DIVIDER_EARLY181.indexOf(n)>=0 || (n>60 && barrierCount>=3 && n%5===0); // VC181: wooden divider from level 8, every 3-4 levels up to 60, then every 5 as before
     cfg.counter=n>=41 && n%4===2;
     cfg.barrier152=barrierCount;
-    var solid=barrierCount-Number(cfg.divider);
+    var solid=Math.max(0,barrierCount-Number(cfg.divider));
     cfg.wood=Math.ceil(solid/2);cfg.rock=solid-cfg.wood;
     // No scheduled attacks in tutorial levels. Every later stage uses a distinct subset.
     // Rotation gives every defense a purpose; ten-level challenges rotate more strongly.
