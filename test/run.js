@@ -154,6 +154,29 @@ const coins = c => S.wallet(c.id).coins;
   const rus = await u1.wait('result', null, 5000); ok(rus.pot === 240 && rus.ranking[0].prize === 240, 'winner takes entry + tool spending (240)');
   ok(coins(u1) === 360 + 240 && coins(u2) === 5, 'wallets: winner 600, loser unchanged after spend (got ' + coins(u1) + '/' + coins(u2) + ')');
 
+  // VC180: room settings chosen at creation (fruit count, action events, max players) and changed by the host in the lobby
+  const k1 = new C('K1'), k2 = new C('K2'), k3 = new C('K3'), k4 = new C('K4'); for (const c of [k1, k2, k3, k4]) await c.open();
+  const hiMsg = k1.msgs.find(m => m.t === 'hi'); ok(hiMsg && hiMsg.proto === 2 && hiMsg.events.length === 6 && hiMsg.countMax === 120, 'hi carries protocol 2, events and count limits');
+  k1.send({ t: 'create', difficulty: 'hard', style: 'action', count: 41, events: ['bee', 'monkey', 'zzz'], max: 3 }); const kc = await k1.wait('created');
+  ok(kc.room.style === 'action' && kc.room.difficulty === 'hard' && kc.room.count === 42 && kc.room.max === 3, 'create stores style/difficulty/even count/max (got ' + kc.room.count + '/' + kc.room.max + ')');
+  ok(kc.room.events.join() === 'monkey,bee', 'events filtered to the valid list in canonical order (got ' + kc.room.events + ')');
+  ok(kc.room.durationMs === 168000, 'custom board gets count*4 seconds (got ' + kc.room.durationMs + ')');
+  k2.send({ t: 'join', code: kc.code }); await k2.wait('joined'); k3.send({ t: 'join', code: kc.code }); await k3.wait('joined');
+  k4.send({ t: 'join', code: kc.code }); ok((await k4.wait('error')).code === 'full', 'room max 3 enforced');
+  k2.send({ t: 'settings', count: 30 }); ok((await k2.wait('error')).code === 'not_host', 'only host changes settings');
+  k1.send({ t: 'settings', count: 9999, events: [], max: 1 }); let kr = await k2.wait('room', m => m.room.count === 120);
+  ok(kr.room.events.length === 6 && kr.room.max === 3, 'count clamped to 120, empty events -> all, max never below players inside (got ' + kr.room.max + ')');
+  k1.send({ t: 'settings', style: 'speed', count: 10 }); kr = await k2.wait('room', m => m.room.style === 'speed');
+  ok(kr.room.count === 50 && kr.room.durationMs === 2000, 'speed needs at least 50 fruit, fixed time (got ' + kr.room.count + ')');
+  k1.send({ t: 'settings', style: 'race', count: 0 }); kr = await k2.wait('room', m => m.room.style === 'race' && m.room.count === 0);
+  ok(kr.room.durationMs === S.CFG.durations.hard, 'automatic count keeps the difficulty time (got ' + kr.room.durationMs + ')');
+  k1.send({ t: 'settings', style: 'action', count: 60, events: ['wind'] }); await k2.wait('room', m => m.room.events.join() === 'wind');
+  k1.send({ t: 'start' }); const ks = await k3.wait('start'); ok(ks.count === 60 && ks.events.join() === 'wind' && ks.style === 'action', 'start carries count and events');
+  for (const c of [k1, k2, k3]) { c.send({ t: 'leave' }); }
+  await sleep(150);
+  // legacy create (no settings) still works
+  const l1 = new C('L1'); await l1.open(); l1.send({ t: 'create', difficulty: 'easy' }); const lc = await l1.wait('created'); ok(lc.room.count === 0 && lc.room.max === 10 && lc.room.events.length === 6, 'legacy create gets defaults'); l1.send({ t: 'leave' }); await l1.wait('left');
+
   // persistence
   S.saveWallets(true); const disk = JSON.parse(fs.readFileSync(path.join(tmp, 'wallets.json'), 'utf8')); ok(disk[d1.id] && disk[d1.id].coins === 600, 'wallets persisted to disk');
 

@@ -56,9 +56,34 @@ const rooms = new Map();            // code -> room
 const byDevice = new Map();         // deviceId -> code
 const DIFFS = ['easy', 'medium', 'hard'];
 const STYLES = ['race', 'speed', 'action'];
+const PROTO = 2;                                    // VC180: rooms carry their own settings (fruit count, action events, max players)
+const EVENTS = ['monkey', 'falcon', 'bee', 'wind', 'spider', 'vortex'];
+const COUNT_MIN = +env('COUNT_MIN', 20), COUNT_MAX = +env('COUNT_MAX', 120), SPEED_COUNT_MIN = +env('SPEED_COUNT_MIN', 50);
+function cleanCount(v, style) {                      // 0 = automatic (the level's own fruit count)
+  v = Math.round(+v); if (!(v > 0)) return 0;
+  v = Math.max(style === 'speed' ? SPEED_COUNT_MIN : COUNT_MIN, Math.min(COUNT_MAX, v)); return v % 2 ? v + 1 : v;
+}
+function cleanEvents(a) {
+  if (!Array.isArray(a)) return EVENTS.slice();
+  const out = EVENTS.filter(k => a.includes(k)); return out.length ? out : EVENTS.slice();
+}
+function cleanMax(v) { v = Math.round(+v); if (!(v > 0)) return CFG.maxPlayers; return Math.max(CFG.minPlayers, Math.min(CFG.maxPlayers, v)); }
+function applySettings(room, m) {                    // partial update, every field validated
+  if (m.style !== undefined && STYLES.includes(m.style)) room.style = m.style;
+  if (m.difficulty !== undefined && DIFFS.includes(m.difficulty)) room.difficulty = m.difficulty;
+  if (m.count !== undefined) room.count = m.count;
+  if (m.events !== undefined) room.events = cleanEvents(m.events);
+  if (m.max !== undefined) room.max = cleanMax(m.max);
+  room.count = cleanCount(room.count, room.style);
+  room.max = Math.max(room.players.size, cleanMax(room.max)); // never below the players already in
+}
 function roomLevel(room) { return room.style === 'race' ? CFG.levels[room.difficulty] : CFG.styleLevels[room.style][room.difficulty]; }
 function roomPot(room) { return [...room.players.values()].filter(p => p.paid).length * CFG.entryFee + (room.spent || 0); }
-function roomDuration(room) { return room.style === 'speed' ? CFG.speedDurationMs : CFG.durations[room.difficulty]; }
+function roomDuration(room) {
+  if (room.style === 'speed') return CFG.speedDurationMs;
+  if (room.count) return Math.max(120, Math.min(600, Math.round(room.count * 4))) * 1000; // a custom board gets time in proportion to its size
+  return CFG.durations[room.difficulty];
+}
 
 function newCode() {
   for (let i = 0; i < 200; i++) { const c = String(crypto.randomInt(0, 10000)).padStart(4, '0'); if (!rooms.has(c)) return c; }
@@ -72,7 +97,7 @@ function publicPlayers(room) {
 }
 function broadcast(room, o) { for (const p of room.players.values()) send(p.ws, o); }
 function roomView(room) {
-  return { code: room.code, pot: roomPot(room), style: room.style, difficulty: room.difficulty, level: roomLevel(room), durationMs: roomDuration(room), fee: CFG.entryFee, state: room.state, players: publicPlayers(room), max: CFG.maxPlayers };
+  return { code: room.code, pot: roomPot(room), style: room.style, difficulty: room.difficulty, level: roomLevel(room), durationMs: roomDuration(room), fee: CFG.entryFee, state: room.state, players: publicPlayers(room), max: room.max || CFG.maxPlayers, count: room.count || 0, events: room.events || EVENTS, proto: PROTO };
 }
 function pushRoom(room) { broadcast(room, { t: 'room', room: roomView(room) }); }
 
@@ -137,7 +162,7 @@ function startRoom(room) {
   room.seed = crypto.randomInt(1, 2 ** 31 - 1);
   room.startAt = Date.now() + CFG.countdownMs;
   const dur = roomDuration(room);
-  broadcast(room, { t: 'start', style: room.style, seed: room.seed, level: roomLevel(room), difficulty: room.difficulty, durationMs: dur, countdownMs: CFG.countdownMs, serverNow: Date.now(), startAt: room.startAt });
+  broadcast(room, { t: 'start', style: room.style, seed: room.seed, level: roomLevel(room), difficulty: room.difficulty, count: room.count || 0, events: room.events || EVENTS, durationMs: dur, countdownMs: CFG.countdownMs, serverNow: Date.now(), startAt: room.startAt });
   room.spent = 0; for (const p of room.players.values()) { p.state = 'playing'; p.remaining = null; p.timeMs = null; p.score = 0; p.total = null; p.spent = 0; }
   clearTimeout(room.idle);
   room.timer = setTimeout(() => {
@@ -178,7 +203,7 @@ wss.on('connection', ws => {
     try { handle(ws, m); } catch (e) { console.error('handler', e); send(ws, { t: 'error', code: 'server' }); }
   });
   ws.on('close', () => leaveSocket(ws));
-  send(ws, { t: 'hi', prices: CFG.prices, fee: CFG.entryFee, max: CFG.maxPlayers, levels: CFG.levels, durations: CFG.durations });
+  send(ws, { t: 'hi', proto: PROTO, events: EVENTS, countMin: COUNT_MIN, countMax: COUNT_MAX, speedCountMin: SPEED_COUNT_MIN, prices: CFG.prices, fee: CFG.entryFee, max: CFG.maxPlayers, levels: CFG.levels, durations: CFG.durations });
 });
 setInterval(() => { wss.clients.forEach(ws => { if (!ws.alive) return ws.terminate(); ws.alive = false; try { ws.ping(); } catch (e) { } }); }, 25000).unref();
 
@@ -212,7 +237,7 @@ function handle(ws, m) {
     const room = rooms.get(byDevice.get(id));
     if (room) {
       const p = room.players.get(id);
-      if (p) { p.ws = ws; p.name = ws.name || p.name; send(ws, { t: 'room', room: roomView(room) }); if (room.state !== 'lobby' && room.state !== 'done') send(ws, { t: 'start', style: room.style, seed: room.seed, level: roomLevel(room), difficulty: room.difficulty, durationMs: roomDuration(room), countdownMs: Math.max(0, room.startAt - Date.now()), serverNow: Date.now(), startAt: room.startAt, resumed: true }); pushRoom(room); }
+      if (p) { p.ws = ws; p.name = ws.name || p.name; send(ws, { t: 'room', room: roomView(room) }); if (room.state !== 'lobby' && room.state !== 'done') send(ws, { t: 'start', style: room.style, seed: room.seed, level: roomLevel(room), difficulty: room.difficulty, count: room.count || 0, events: room.events || EVENTS, durationMs: roomDuration(room), countdownMs: Math.max(0, room.startAt - Date.now()), serverNow: Date.now(), startAt: room.startAt, resumed: true }); pushRoom(room); }
     }
     return;
   }
@@ -226,7 +251,8 @@ function handle(ws, m) {
     const diff = DIFFS.includes(m.difficulty) ? m.difficulty : 'medium';
     if (w.coins < CFG.entryFee) return send(ws, { t: 'error', code: 'no_coins', coins: w.coins, fee: CFG.entryFee });
     const code = newCode(); if (!code) return send(ws, { t: 'error', code: 'busy' });
-    const room = { code, style: STYLES.includes(m.style) ? m.style : 'race', difficulty: diff, host: ws.id, state: 'lobby', players: new Map(), created: Date.now() };
+    const room = { code, style: 'race', difficulty: diff, count: 0, events: EVENTS.slice(), max: CFG.maxPlayers, host: ws.id, state: 'lobby', players: new Map(), created: Date.now() };
+    applySettings(room, m);
     rooms.set(code, room);
     addPlayer(room, ws);
     touchLobby(room);
@@ -237,7 +263,7 @@ function handle(ws, m) {
     const room = rooms.get(String(m.code || ''));
     if (!room) return send(ws, { t: 'error', code: 'no_room' });
     if (room.state !== 'lobby') return send(ws, { t: 'error', code: 'started' });
-    if (room.players.size >= CFG.maxPlayers) return send(ws, { t: 'error', code: 'full' });
+    if (room.players.size >= (room.max || CFG.maxPlayers)) return send(ws, { t: 'error', code: 'full' });
     if (w.coins < CFG.entryFee) return send(ws, { t: 'error', code: 'no_coins', coins: w.coins, fee: CFG.entryFee });
     addPlayer(room, ws); touchLobby(room);
     send(ws, { t: 'joined', code: room.code, room: roomView(room), coins: wallet(ws.id).coins });
@@ -272,10 +298,14 @@ function handle(ws, m) {
     send(ws, { t: 'used', tool: m.tool, price, coins: wallet(ws.id).coins, pot: roomPot(room) });
     return pushRoom(room);
   }
+  if (m.t === 'settings') { // VC180: the host changes any room setting in the lobby
+    if (room.host !== ws.id || room.state !== 'lobby') return send(ws, { t: 'error', code: 'not_host' });
+    applySettings(room, m); touchLobby(room); return pushRoom(room);
+  }
   if (m.t === 'style') {
     if (room.host !== ws.id || room.state !== 'lobby') return send(ws, { t: 'error', code: 'not_host' });
     if (!STYLES.includes(m.style)) return send(ws, { t: 'error', code: 'bad_style' });
-    room.style = m.style; touchLobby(room); return pushRoom(room);
+    room.style = m.style; room.count = cleanCount(room.count, room.style); touchLobby(room); return pushRoom(room);
   }
   if (m.t === 'start') {
     if (room.host !== ws.id) return send(ws, { t: 'error', code: 'not_host' });
@@ -328,4 +358,4 @@ if (require.main === module) {
   const bye = () => { saveWallets(true); process.exit(0); };
   process.on('SIGTERM', bye); process.on('SIGINT', bye);
 }
-module.exports = { server, wss, CFG, rooms, wallets, wallet, saveWallets };
+module.exports = { PROTO, server, wss, CFG, rooms, wallets, wallet, saveWallets };
