@@ -2,7 +2,9 @@
   "projectId": "ab-z-fruit",
   "packageName": "com.absoftware.zfruit",
   "webClientId": "569733152507-1s2ao4iljodcneqcl81oekcefkj7vfla.apps.googleusercontent.com",
-  "androidClientId": null,
-  "androidSigningSha1": null,
-  "status": "configuration_reference_only"
+  "androidClientId": "569733152507-sespejf5mblrk0ge9tg0dpa5eq7o52u1.apps.googleusercontent.com",
+  "androidSigningSha1": "83:A4:E0:FE:58:34:EF:E8:C2:91:25:2B:99:9F:13:8E:6B:9B:AE:F4",
+  "status": "release_certificate_verified_google_fingerprint_save_not_verified",
+  "androidSigningSha256": "FB:CD:80:64:38:C2:62:01:AC:D7:00:84:37:27:D3:5C:A5:C0:51:38:7A:18:42:60:64:E6:0D:12:85:BA:48:6D",
+  "playAppSigningSha1": null
 }
