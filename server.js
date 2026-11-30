@@ -223,7 +223,7 @@ const server = http.createServer((req, res) => {
   if (req.method === 'GET' && req.url.startsWith('/ssv?')) return handleSsv(req, res);
   if (req.url === '/health' || req.url === '/') {
     const ok=!pg||!pg.failed();res.writeHead(ok?200:503, { 'content-type': 'application/json' });
-    return res.end(JSON.stringify({ ok, name: 'abzfruit-challenge', storage: pg?'postgres':'legacy', googleAuth: ok&&googleProduction196.ready(process.env,Boolean(pg)), ownerReady: Boolean(productionOwnerAuth), arena199: Boolean(pg)&&ok, rooms: rooms.size, players: byDevice.size }));
+    return res.end(JSON.stringify({ ok, name: 'abzfruit-challenge', storage: pg?'postgres':'legacy', googleAuth: ok&&googleProduction196.ready(process.env,Boolean(pg)), ownerReady: Boolean(productionOwnerAuth), arena199: Boolean(pg)&&ok, banter202:Boolean(pg)&&ok, rooms: rooms.size, players: byDevice.size }));
   }
   res.writeHead(404); res.end();
 });
@@ -245,7 +245,7 @@ wss.on('connection', ws => {
     if(pg)event(()=>handle(ws,m),true).catch(()=>{if(ws.readyState===1)ws.send(JSON.stringify({t:'error',code:'server'}));});else try { handle(ws, m); } catch (e) { console.error('handler', e); send(ws, { t: 'error', code: 'server' }); }
   });
   ws.on('close', () => {if(pg)event(()=>leaveSocket(ws)).catch(()=>{});else leaveSocket(ws);});
-  send(ws, { t: 'hi', proto: PROTO, arena199: Boolean(pg), googleAuth: googleProduction196.ready(process.env,Boolean(pg)), events: EVENTS, countMin: COUNT_MIN, countMax: COUNT_MAX, speedCountMin: SPEED_COUNT_MIN, prices: CFG.prices, fee: CFG.entryFee, feeMin: FEE_MIN, feeMax: FEE_MAX, secsMin: SECS_MIN, secsMax: SECS_MAX, max: CFG.maxPlayers, levels: CFG.levels, durations: CFG.durations });
+  send(ws, { t: 'hi', proto: PROTO, banter202: Boolean(pg), arena199: Boolean(pg), googleAuth: googleProduction196.ready(process.env,Boolean(pg)), events: EVENTS, countMin: COUNT_MIN, countMax: COUNT_MAX, speedCountMin: SPEED_COUNT_MIN, prices: CFG.prices, fee: CFG.entryFee, feeMin: FEE_MIN, feeMax: FEE_MAX, secsMin: SECS_MIN, secsMax: SECS_MAX, max: CFG.maxPlayers, levels: CFG.levels, durations: CFG.durations });
 });
 setInterval(() => { wss.clients.forEach(ws => { if (!ws.alive) return ws.terminate(); ws.alive = false; try { ws.ping(); } catch (e) { } }); }, 25000).unref();
 
@@ -268,6 +268,7 @@ function removePlayer(room, p, why) { // lobby only: refund and drop
   pushRoom(room);
 }
 
+const banter202=require('./banter202').create({send});
 const arena199=require('./arena199').create({wallets,byDevice,send,start:(a,b)=>{
  if(!pg||byDevice.has(a.id)||byDevice.has(b.id))return false;
  const code=newCode();if(!code)return false;
@@ -331,6 +332,7 @@ function handle(ws, m) {
   const w = wallet(ws.id);
   if(w.blocked) return send(ws,{t:"error",code:"blocked"});
   if(w.identity&&ws.authHash!==w.authHash)return send(ws,{t:"error",code:"auth_required"});
+  if (pg&&banter202.handle(ws,m,myRoom(ws)))return;
   if (pg&&arena199.handle(ws,m))return;
   if (ws.walletOnly && !['wallet', 'sync', 'migrate', 'txns', 'shop', 'buy', 'intro', 'gifts', 'gift_claim', 'missions', 'mission_claim', 'ad_begin', 'ad_claim', 'purchase_interest', 'presence'].includes(m.t)) return send(ws, { t: 'error', code: 'wallet_only' });
 
