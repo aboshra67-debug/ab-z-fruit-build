@@ -83,7 +83,7 @@
     retry++; retryT = setTimeout(connect, Math.min(8000, 1000 + retry * 1000)); setStatus();
   }
   function send(o) { if (ws && ws.readyState === 1) { ws.send(JSON.stringify(o)); return true; } return false; }
-  function sendHello() { send({ t: 'hello', deviceId: deviceId(), name: myName() || LS.get('zf_online_name') || 'لاعب' }); }
+  function sendHello() { send({ t: 'hello', deviceId: deviceId(), name: myName() || LS.get('zf_online_name') || 'لاعب', session: URL==='wss://challenge-server-production-31308fc7.up.railway.app' ? (LS.get('zf195_session') || '') : '', guestProof: window.ZFGuest195 ? ZFGuest195.proof(URL) : '' }); }
 
   /* ---------- views ---------- */
   function setView(v) {
