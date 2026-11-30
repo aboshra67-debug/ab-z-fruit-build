@@ -4,7 +4,15 @@
   "private": true,
   "description": "AB Z Fruit challenge server: rooms, coin entry, ranking payout",
   "main": "server.js",
-  "scripts": { "start": "node server.js", "test": "node test/run.js" },
-  "engines": { "node": ">=18" },
-  "dependencies": { "ws": "^8.18.0" }
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test/run.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "ws": "^8.18.0",
+    "pg": "8.16.3"
+  }
 }
