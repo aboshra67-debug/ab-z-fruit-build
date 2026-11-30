@@ -45,7 +45,7 @@
     busy = true;
     try { ws = new WebSocket(URL); } catch (e) { busy = false; return fail(); }
     var mine = ws;
-    ws.onopen = function () { if (mine !== ws) return; send({ t: 'hello', deviceId: deviceId(), name: 'wallet', wallet: true }); };
+    ws.onopen = function () { if (mine !== ws) return; send({ t: 'hello', deviceId: deviceId(), name: 'wallet', wallet: true, session: URL==='wss://challenge-server-production-31308fc7.up.railway.app' ? (LS.get('zf195_session') || '') : '', guestProof: window.ZFGuest195 ? ZFGuest195.proof(URL) : '' }); };
     ws.onmessage = function (ev) {
       var m; try { m = JSON.parse(ev.data); } catch (e) { return; }
       if (m.t === 'welcome') { up = true; lastOk = Date.now(); busy = false; retry = 0; step(); }
@@ -119,7 +119,7 @@
   function introLeft(k) { return !st.intro[k]; }
   /** a finished classic level: counted once on the server for the daily missions */
   function levelEnd(win, helpers) { var eid = uid(); st.evs.push({ id: eid, k: win ? 'win' : 'lose', h: helpers ? 1 : 0, t: Date.now() }); if (st.evs.length > 500) st.evs.splice(0, st.evs.length - 500); store(); later(2500); return eid; }
-  window.ZFWallet = { call: call, count: count, useTool: useTool, introFree: introFree, introLeft: introLeft, levelEnd: levelEnd, onInv: null, inv: function () { return inv || {}; }, changed: changed, server: server, start: function () { later(300); }, state: function () { return { mig: st.mig, pend: st.pend.length, evs: st.evs.length, ok: lastOk, link: up, last: st.last, inv: inv }; }, _flush: run };
+  window.ZFWallet = { deviceId: deviceId, reconnect195: function(){ if(ws){var old=ws;ws=null;try{old.close();}catch(e){}} up=false;busy=false;clearTimeout(timer);timer=null;later(50); }, call: call, count: count, useTool: useTool, introFree: introFree, introLeft: introLeft, levelEnd: levelEnd, onInv: null, inv: function () { return inv || {}; }, changed: changed, server: server, start: function () { later(300); }, state: function () { return { mig: st.mig, pend: st.pend.length, evs: st.evs.length, ok: lastOk, link: up, last: st.last, inv: inv }; }, _flush: run };
   window.addEventListener('online', function () { retry = 0; later(1000); });
   window.addEventListener('load', function () { setTimeout(function () { var a = api(); if (a && st.last === null) { st.last = a.get(); store(); } run(); }, 4000); });
 })();
