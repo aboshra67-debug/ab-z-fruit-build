@@ -43,18 +43,18 @@
       h += '<div class="st185grid">';
       BORDER_ORDER.forEach(function (k) {
         if (shop.tools[k] == null) return;
-        h += '<div class="st185card"><img class="ic" src="assets/ui/' + ICON[k] + '" alt="">' + (iv[k] ? '<em class="own">×' + iv[k] + '</em>' : '') + '<b>' + esc(T('n_' + k)) + '</b><small>' + esc(T('d_' + k)) + '</small><button type="button" class="buy' + (busy['tool:' + k] ? ' wait' : '') + (bal < shop.tools[k] ? ' short' : '') + '" data-item="tool:' + k + '"><img src="assets/el/coin.png" alt=""><span>' + shop.tools[k] + '</span></button></div>';
+        h += '<div class="st185card"><img class="ic" src="assets/ui/' + ICON[k] + '" alt="">' + (iv[k] ? '<em class="own">×' + iv[k] + '</em>' : '') + '<b>' + esc(T('n_' + k)) + '</b><small>' + esc(T('d_' + k)) + '</small><button type="button" class="buy' + (busy['tool:' + k] ? ' wait' : '') + (bal < shop.tools[k] ? ' short' : '') + '" data-item="tool:' + k + '"><img src="assets/el/coin64.png" alt=""><span>' + shop.tools[k] + '</span></button></div>';
       });
       h += '</div>';
     } else if (tab === 'bundles') {
       Object.keys(shop.bundles).forEach(function (k) {
         var b = shop.bundles[k], list = Object.keys(b.items).map(function (t) { return '<span><img src="assets/ui/' + ICON[t] + '" alt="">×' + b.items[t] + '</span>'; }).join('');
-        h += '<div class="st185row bundle"><div class="tx"><b>' + esc(T('b_' + k)) + '</b><div class="items">' + list + '</div><small class="save">' + esc(T('worth')) + ' <s>' + b.worth + '</s> · ' + esc(T('save')) + ' ' + Math.round((1 - b.price / b.worth) * 100) + '%</small></div><button type="button" class="buy' + (busy['bundle:' + k] ? ' wait' : '') + (bal < b.price ? ' short' : '') + '" data-item="bundle:' + k + '"><img src="assets/el/coin.png" alt=""><span>' + b.price + '</span></button></div>';
+        h += '<div class="st185row bundle"><div class="tx"><b>' + esc(T('b_' + k)) + '</b><div class="items">' + list + '</div><small class="save">' + esc(T('worth')) + ' <s>' + b.worth + '</s> · ' + esc(T('save')) + ' ' + Math.round((1 - b.price / b.worth) * 100) + '%</small></div><button type="button" class="buy' + (busy['bundle:' + k] ? ' wait' : '') + (bal < b.price ? ' short' : '') + '" data-item="bundle:' + k + '"><img src="assets/el/coin64.png" alt=""><span>' + b.price + '</span></button></div>';
       });
     } else {
       h += '<p class="st185note">' + esc(T('packNote')) + '</p>';
       h += '<div class="st185grid">';
-      shop.packs.forEach(function (p) { h += '<div class="st185card pack"><img class="ic" src="assets/el/coin.png" alt=""><b>' + p.coins.toLocaleString(L() === EN ? 'en-US' : 'ar-EG') + '</b><small>' + esc(T('p_' + p.id)) + '</small><button type="button" class="buy soon" disabled>' + esc(T('soon')) + '</button></div>'; });
+      shop.packs.forEach(function (p) { h += '<div class="st185card pack"><img class="ic" src="assets/el/coin64.png" alt=""><b>' + p.coins.toLocaleString(L() === EN ? 'en-US' : 'ar-EG') + '</b><small>' + esc(T('p_' + p.id)) + '</small><button type="button" class="buy soon" disabled>' + esc(T('soon')) + '</button></div>'; });
       h += '</div>';
     }
     if (el._h187 === h) return;

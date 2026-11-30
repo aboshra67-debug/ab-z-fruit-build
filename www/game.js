@@ -1707,7 +1707,15 @@
   /* ---------------- main loop ---------------- */
   function frame(ts) {
     var dt = Math.min(0.05, (ts - lastT) / 1000 || 0.016); lastT = ts;
+    if (G && G.demo && covered187()) { requestAnimationFrame(frame); return; }
     update(dt); render(); requestAnimationFrame(frame);
+  }
+  /* VC190: while a full-screen menu page (store, gifts, missions) hides the demo board, the board is not simulated or drawn */
+  var cov187 = null;
+  function covered187() {
+    if (!cov187) cov187 = ['sStore185', 'sGifts186', 'sMissions186'].map(function (i) { return document.getElementById(i); });
+    for (var i = 0; i < cov187.length; i++) if (cov187[i] && !cov187[i].classList.contains('hidden')) return true;
+    return false;
   }
 
   window.ZF = {

@@ -56,9 +56,9 @@
     if (!missions) { $('msList186').innerHTML = ''; return; }
     var h = '';
     missions.list.forEach(function (x) {
-      h += '<div class="st185row ms186"><div class="tx"><b>' + esc(mTitle(x)) + '</b><div class="bar"><i style="width:' + Math.round(x.progress / x.target * 100) + '%"></i><em>' + x.progress + ' / ' + x.target + '</em></div></div><div class="rw"><img src="assets/el/coin.png" alt=""><b>' + x.reward + '</b></div>' + btn(x.id, x) + '</div>';
+      h += '<div class="st185row ms186"><div class="tx"><b>' + esc(mTitle(x)) + '</b><div class="bar"><i style="width:' + Math.round(x.progress / x.target * 100) + '%"></i><em>' + x.progress + ' / ' + x.target + '</em></div></div><div class="rw"><img src="assets/el/coin64.png" alt=""><b>' + x.reward + '</b></div>' + btn(x.id, x) + '</div>';
     });
-    var a = missions.all; h += '<div class="st185row ms186 all"><div class="tx"><b>' + esc(T('all')) + '</b><small>' + esc(T('allSub')) + '</small></div><div class="rw"><img src="assets/el/coin.png" alt=""><b>' + a.reward + '</b></div>' + btn('all', a) + '</div>';
+    var a = missions.all; h += '<div class="st185row ms186 all"><div class="tx"><b>' + esc(T('all')) + '</b><small>' + esc(T('allSub')) + '</small></div><div class="rw"><img src="assets/el/coin64.png" alt=""><b>' + a.reward + '</b></div>' + btn('all', a) + '</div>';
     var ws0 = window.ZFWallet && ZFWallet.state ? ZFWallet.state() : {}; h += '<p class="st185note" style="font-size:12px">' + (L() === EN ? 'Pending results: ' : 'نتايج مستنية الإرسال: ') + (ws0.evs || 0) + ' · ' + (L() === EN ? 'server: ' : 'السيرفر: ') + (ws0.ok ? new Date(ws0.ok).toLocaleTimeString() : (L() === EN ? 'not reached yet' : 'لسه ماردش')) + '</p>' + '<p class="st185note">' + esc(T('msHint')) + ' · ' + esc(T('resets')) + ' ' + left(missions.nextIn) + '</p>';
     $('msList186').innerHTML = h;
   }

@@ -439,3 +439,7 @@ button{font-family:inherit;cursor:pointer;border:0;background:none;color:inherit
 .st185card .buy img{width:20px;height:20px}.st185card .buy.short{background:linear-gradient(#d9c8a8,#b9a47c);box-shadow:0 2px 0 #7a6a48}.st185card .buy.wait{opacity:.6}.st185card .buy.soon{background:#e9dfc6;color:#7a6a48;box-shadow:none}
 #btnGifts186,#btnMissions186{white-space:nowrap}
 .ms186{padding:8px 9px}.ms186 .tx b{font-size:clamp(14px,4vw,17px)}
+
+/* VC191: lighter store scrolling */
+.st185row,.st185card,.ms186,.gf186box{contain:layout style}
+#stList185,#msList186{will-change:scroll-position}
