@@ -211,8 +211,14 @@ async function handleSsv(req, res) {
 }
 // Read bounded request body before acquiring the mutation queue; do not hold the writer on a slow client.
 async function ownerHttp(req,res){if(!pg)return owner195.route(req,res);let body;try{if(req.method==='POST'){let n=0,chunks=[];for await(const chunk of req){n+=chunk.length;if(n>16384)throw Error('body_too_large');chunks.push(chunk);}body=JSON.parse(Buffer.concat(chunks).toString('utf8')||'{}');}let status,headers,payload;const buffered={writeHead(s,h){status=s;headers=h;},end(b){payload=b;}};await event(()=>owner195.route(req,buffered,body),true);if(!res.destroyed){res.writeHead(status||500,headers);res.end(payload);}}catch(e){if(!res.destroyed){res.writeHead(e.message==='runtime_busy'?503:400,{'content-type':'application/json'});res.end(JSON.stringify({error:'request_failed'}));}}}
+const ownerProduction196=require('./owner-production196');
+const productionOwnerAuth=ownerProduction196.check(process.env,pg)?require('./preview-login195').create({origin:process.env.ZF_OWNER_ORIGIN}):null;
 const server = http.createServer((req, res) => {
-  if (req.url.startsWith('/owner195')) return ownerHttp(req,res);
+  if (req.url.startsWith('/owner195')) {
+    if(process.env.ZF_PREVIEW_ONLY==='1')return ownerHttp(req,res); // existing isolated preview wrapper handles authorization
+    if(!productionOwnerAuth){res.writeHead(503,{'cache-control':'no-store','content-type':'application/json'});return res.end(JSON.stringify({error:'owner_not_enabled'}));}
+    return productionOwnerAuth.handle(req,res,()=>ownerHttp(req,res)).catch(()=>{if(!res.headersSent)res.writeHead(503);res.end();});
+  }
   if (req.method === 'GET' && req.url.startsWith('/ssv?')) return handleSsv(req, res);
   if (req.url === '/health' || req.url === '/') {
     const ok=!pg||!pg.failed();res.writeHead(ok?200:503, { 'content-type': 'application/json' });
