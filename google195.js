@@ -28,8 +28,11 @@ function recover(wallets,identity){
  if(matches.length!==1)throw Error(matches.length?'ambiguous_account':'account_not_found');
  const [walletId,w]=matches[0];
  if(w.blocked)throw Error('blocked');
+ if(!w.migrated)throw Error('sync_first');
+ if(!Number.isSafeInteger(w.coins)||w.coins<0)throw Error('invalid_wallet');
  const session=crypto.randomBytes(32).toString('hex');
+ const snapshot=JSON.parse(JSON.stringify({coins:w.coins,inv:w.inv||{},intro:w.intro||{},progress:w.progress||{unlocked:1,stars:{}}}));
  w.authHash=sessionHash(session);w.lastSeen=Date.now();
- return {walletId,session};
+ return {walletId,session,snapshot};
 }
 module.exports={verify,bind,match,recover};
