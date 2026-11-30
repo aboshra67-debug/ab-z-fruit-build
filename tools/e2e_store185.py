@@ -31,6 +31,8 @@ async def main():
             await pg.screenshot(path=OUT+'/%s_tools.png'%tag)
             await pg.evaluate("document.getElementById('stList185').scrollTop=99999"); await pg.wait_for_timeout(200)
             ok(await pg.evaluate("(()=>{const l=document.getElementById('stList185'),c=[...l.querySelectorAll('.st185card')].pop().getBoundingClientRect();return c.bottom<=innerHeight-8&&l.scrollTop+l.clientHeight>=l.scrollHeight-2})()"),'[%s] after scrolling, the last tool is fully visible above the screen edge'%tag)
+            await pg.evaluate("document.getElementById('stList185').scrollTop=120"); await pg.evaluate("ZFWallet.changed&&ZFWallet.changed()"); await pg.wait_for_timeout(1500)
+            ok(await pg.evaluate("(()=>{const l=document.getElementById('stList185');return l.scrollHeight-l.clientHeight<130||l.scrollTop>=100})()"),'[%s] the list keeps its scroll position after a refresh'%tag)
             await pg.evaluate("document.getElementById('stList185').scrollTop=0")
             await pg.click('#stList185 [data-item="tool:hand"]'); ok(await pg.wait_for_function("ZF.save.coins===3475",timeout=8000) is not None,'[%s] buying a tool charges 25 (3475)'%tag)
             await pg.wait_for_function("document.querySelector('#stList185 .st185card .own')!==null",timeout=5000); ok('1' in await pg.inner_text('#stList185 .st185card .own'),'[%s] owned count shows 1'%tag)

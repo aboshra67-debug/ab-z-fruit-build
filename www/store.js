@@ -57,7 +57,8 @@
       shop.packs.forEach(function (p) { h += '<div class="st185card pack"><img class="ic" src="assets/el/coin.png" alt=""><b>' + p.coins.toLocaleString(L() === EN ? 'en-US' : 'ar-EG') + '</b><small>' + esc(T('p_' + p.id)) + '</small><button type="button" class="buy soon" disabled>' + esc(T('soon')) + '</button></div>'; });
       h += '</div>';
     }
-    el.innerHTML = h;
+    if (el._h187 === h) return;
+    var keep = el.scrollTop; el._h187 = h; el.innerHTML = h; el.scrollTop = keep;
   }
   function buy(item) {
     if (busy[item] || !shop) return;
@@ -70,11 +71,11 @@
       render();
     });
   }
-  function open() { if (window.ZF) ZF.show('sStore185'); tab = 'tools'; render(); load(); }
+  function open() { if (window.ZF) ZF.show('sStore185'); tab = 'tools'; $('stList185').scrollTop = 0; render(); load(); }
   document.addEventListener('DOMContentLoaded', function () {
     $('btnStore185').addEventListener('click', open); $('menuPill185').addEventListener('click', open);
     $('stBack185').addEventListener('click', function () { ZF.menu(); });
-    $('stTabs185').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; tab = b.getAttribute('data-tab'); render(); });
+    $('stTabs185').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; tab = b.getAttribute('data-tab'); $('stList185').scrollTop = 0; render(); });
     $('stList185').addEventListener('click', function (e) { var b = e.target.closest('.buy'); if (b && b.getAttribute('data-item')) buy(b.getAttribute('data-item')); });
     var t = $('btnStoreT185'); if (t) t.textContent = T('store');
   });
