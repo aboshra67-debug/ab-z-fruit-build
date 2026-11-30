@@ -19,12 +19,13 @@ async function main(){
  const S=require('./server');await S.initStorage();
  // No player ingress and no production callbacks in this owner-only preview.
  S.server.removeAllListeners('upgrade');S.server.on('upgrade',(_req,socket)=>socket.destroy());
- const handlers=S.server.listeners('request');S.server.removeAllListeners('request');S.server.on('request',(req,res)=>{
+ const auth=require('./preview-login195').create();
+ const handlers=S.server.listeners('request');S.server.removeAllListeners('request');S.server.on('request',(req,res)=>{auth.handle(req,res,()=>{
   const p=new URL(req.url,'http://localhost').pathname;
   if(p==='/'&&req.method==='GET'){res.writeHead(302,{location:'/owner195'});return res.end();}
   if(p==='/health'||p==='/owner195'||p==='/owner195.js'||p==='/owner195/api'||p==='/owner195/api/config'||p==='/owner195/api/player'){for(const fn of handlers)fn.call(S.server,req,res);return;}
   res.writeHead(404);res.end();
- });
+ }).catch(()=>{if(!res.headersSent)res.writeHead(503);res.end();});});
  S.server.listen(S.CFG.port,()=>console.log('VC195 owner preview online (isolated PostgreSQL; player ingress disabled)'));
  const bye=()=>{S.server.close();S.pg.close().then(()=>process.exit(0),()=>process.exit(1));};process.on('SIGTERM',bye);process.on('SIGINT',bye);
 }
