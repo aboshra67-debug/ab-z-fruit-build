@@ -11,6 +11,11 @@ import android.webkit.JavascriptInterface;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.webkit.WebResourceRequest;
+import com.google.android.gms.auth.api.signin.GoogleSignIn;
+import com.google.android.gms.auth.api.signin.GoogleSignInOptions;
+import com.google.android.gms.auth.api.signin.GoogleSignInAccount;
+import com.google.android.gms.common.api.ApiException;
 import android.os.Handler;
 import android.os.Looper;
 import androidx.annotation.NonNull;
@@ -50,7 +55,11 @@ public class MainActivity extends Activity {
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
         web.setLongClickable(false);
         web.setOnLongClickListener(v -> true);
-        web.setWebViewClient(new WebViewClient());
+        web.setWebViewClient(new WebViewClient() {
+            @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                return request.isForMainFrame() && !request.getUrl().toString().startsWith("file:///android_asset/");
+            }
+        });
         web.addJavascriptInterface(new Bridge(), "AndroidBridge");
         web.loadUrl("file:///android_asset/index.html");
         hideSystemUi();
@@ -88,8 +97,31 @@ public class MainActivity extends Activity {
         ad.show(this, item -> earned = true);
     }
 
+    private static final int ZF_GOOGLE_REQUEST = 195;
+    private void googleEvent(String token, String error) {
+        try {
+            JSONObject o = new JSONObject(); o.put("token",token == null ? "" : token); o.put("error",error == null ? "" : error);
+            if(web != null) web.evaluateJavascript("window.ZF_LOGIN195&&ZF_LOGIN195.nativeResult("+o+")",null);
+        } catch(Exception ignored) { }
+    }
+    private void googleLogin() {
+        String id=getString(R.string.zf_google_client_id);
+        if(!id.endsWith(".apps.googleusercontent.com")){googleEvent(null,"google_not_configured");return;}
+        try {
+            GoogleSignInOptions options = new GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN).requestIdToken(id).build();
+            startActivityForResult(GoogleSignIn.getClient(this,options).getSignInIntent(), ZF_GOOGLE_REQUEST);
+        } catch(Exception e){googleEvent(null,"google_unavailable");}
+    }
+    @Override protected void onActivityResult(int requestCode,int resultCode,Intent data){
+        super.onActivityResult(requestCode,resultCode,data);
+        if(requestCode==ZF_GOOGLE_REQUEST){try{
+            GoogleSignInAccount account=GoogleSignIn.getSignedInAccountFromIntent(data).getResult(ApiException.class);
+            googleEvent(account == null ? null : account.getIdToken(), account == null ? "cancelled" : "");
+        }catch(ApiException e){googleEvent(null,"google_"+e.getStatusCode());}}
+    }
     /** Methods the game can call. ads: adsSupported/adReady/adLoad/adShow (VC193). */
     private class Bridge {
+        @JavascriptInterface public void googleLogin195(){ui.post(MainActivity.this::googleLogin);}
         @JavascriptInterface public boolean adsSupported() { return true; }
         @JavascriptInterface public boolean adReady() { return rewarded != null; }
         @JavascriptInterface public void adLoad() { ui.post(MainActivity.this::loadAd); }
