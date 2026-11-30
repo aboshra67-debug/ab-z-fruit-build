@@ -222,7 +222,7 @@ const server = http.createServer((req, res) => {
   if (req.method === 'GET' && req.url.startsWith('/ssv?')) return handleSsv(req, res);
   if (req.url === '/health' || req.url === '/') {
     const ok=!pg||!pg.failed();res.writeHead(ok?200:503, { 'content-type': 'application/json' });
-    return res.end(JSON.stringify({ ok, name: 'abzfruit-challenge', rooms: rooms.size, players: byDevice.size }));
+    return res.end(JSON.stringify({ ok, name: 'abzfruit-challenge', storage: pg?'postgres':'legacy', googleAuth: ok&&googleProduction196.ready(process.env,Boolean(pg)), ownerReady: Boolean(productionOwnerAuth), rooms: rooms.size, players: byDevice.size }));
   }
   res.writeHead(404); res.end();
 });
