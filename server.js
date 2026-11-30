@@ -277,6 +277,11 @@ function handle(ws, m) {
       if(ws.id)return send(ws,{t:'google_result',ok:false,error:'already_connected'});
       // New clients explicitly opt in and reconnect using the returned canonical walletId.
       // Keep the existing guest wallet untouched; never silently merge balances.
+      if(m.create===true){
+        if(m.recover===true)return send(ws,{t:'google_result',ok:false,error:'bad_mode'});
+        let created;try{created=google195.createAccount(wallets,id,identity,CFG.startCoins);}catch(e){return send(ws,{t:'google_result',ok:false,error:String(e.message).slice(0,100)});}
+        return send(ws,{t:'google_result',ok:true,...created,name:identity.name,recovered:true,created:true});
+      }
       if(m.recover===true){
         if(!pg)return send(ws,{t:'google_result',ok:false,error:'recovery_requires_postgres'});
         const local=Object.hasOwn(wallets,id)?wallets[id]:null;
