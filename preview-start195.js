@@ -23,7 +23,7 @@ async function main(){
  const auth=require('./preview-login195').create();
  const handlers=S.server.listeners('request');S.server.removeAllListeners('request');S.server.on('request',(req,res)=>{auth.handle(req,res,()=>{
   const p=new URL(req.url,'http://localhost').pathname;
-  if(p==='/deployment-ready'){res.writeHead(200,{'content-type':'application/json'});return res.end(JSON.stringify({transport:true,ready}));}
+  if(p==='/deployment_ready'){res.writeHead(200,{'content-type':'application/json'});return res.end(JSON.stringify({transport:true,ready}));}
   if(!ready){res.writeHead(503,{'content-type':'application/json','retry-after':'3','cache-control':'no-store'});return res.end(JSON.stringify({ok:false,error:'preview_initializing'}));}
   if(p==='/'&&req.method==='GET'){res.writeHead(302,{location:'/owner195'});return res.end();}
   if(p==='/health'||p==='/owner195'||p==='/owner195.js'||p==='/owner195/api'||p==='/owner195/api/config'||p==='/owner195/api/player'){for(const fn of handlers)fn.call(S.server,req,res);return;}
