@@ -156,7 +156,7 @@ const coins = c => S.wallet(c.id).coins;
 
   // VC180: room settings chosen at creation (fruit count, action events, max players) and changed by the host in the lobby
   const k1 = new C('K1'), k2 = new C('K2'), k3 = new C('K3'), k4 = new C('K4'); for (const c of [k1, k2, k3, k4]) await c.open();
-  const hiMsg = k1.msgs.find(m => m.t === 'hi'); ok(hiMsg && hiMsg.proto === 6 && hiMsg.events.length === 6 && hiMsg.countMax === 120, 'hi carries protocol 6, events and count limits');
+  const hiMsg = k1.msgs.find(m => m.t === 'hi'); ok(hiMsg && hiMsg.proto === 7 && hiMsg.events.length === 6 && hiMsg.countMax === 120, 'hi carries protocol 7, events and count limits');
   k1.send({ t: 'create', difficulty: 'hard', style: 'action', count: 41, events: ['bee', 'monkey', 'zzz'], max: 3 }); const kc = await k1.wait('created');
   ok(kc.room.style === 'action' && kc.room.difficulty === 'hard' && kc.room.count === 42 && kc.room.max === 3, 'create stores style/difficulty/even count/max (got ' + kc.room.count + '/' + kc.room.max + ')');
   ok(kc.room.events.join() === 'monkey,bee', 'events filtered to the valid list in canonical order (got ' + kc.room.events + ')');
@@ -179,7 +179,7 @@ const coins = c => S.wallet(c.id).coins;
 
   // VC181: entry fee and duration chosen per room
   const f1 = new C('F1'), f2 = new C('F2'); await f1.open(); await f2.open();
-  const hi2 = f1.msgs.find(m => m.t === 'hi'); ok(hi2.proto === 6 && hi2.feeMin === 10 && hi2.feeMax === 5000 && hi2.secsMin === 30 && hi2.secsMax === 1800, 'hi lists fee and time limits, protocol 6');
+  const hi2 = f1.msgs.find(m => m.t === 'hi'); ok(hi2.proto === 7 && hi2.feeMin === 10 && hi2.feeMax === 5000 && hi2.secsMin === 30 && hi2.secsMax === 1800, 'hi lists fee and time limits, protocol 7');
   f1.send({ t: 'create', difficulty: 'easy', fee: 200, secs: 120 }); const fc = await f1.wait('created');
   ok(fc.room.fee === 200 && fc.room.secs === 120 && fc.room.durationMs === 120000 && fc.coins === 300, 'create with fee 200 and 2 minutes (got ' + fc.room.fee + '/' + fc.room.durationMs + '/' + fc.coins + ')');
   f2.send({ t: 'join', code: fc.code }); const fj = await f2.wait('joined'); ok(fj.coins === 300, 'guest pays the room fee 200');
@@ -215,7 +215,7 @@ const coins = c => S.wallet(c.id).coins;
   e1.send({ t: 'sync', ops: Array.from({ length: 70 }, (_, i) => ({ id: 'flood-' + i + '-abcdef', d: 50, src: 'play' })) }); sy = await e1.wait('synced', m => m.applied.length + m.rejected.length >= 70);
   ok(sy.coins <= 495 + 3000 && sy.rejected.some(r => r.why === 'earn_cap'), 'hourly earn cap stops floods (balance ' + sy.coins + ')');
   e2.send({ t: 'migrate', coins: 321, def149: { cut: 2, shield: 3, bogus: 9 }, free133: 4, progress: { unlocked: 12, stars: { 1: 3, 2: 2, 999: 3 } } });
-  let mg = await e2.wait('migrated'); ok(mg.granted === 321 && mg.coins === 821 && mg.inv.cut === 2 && mg.inv.free133 === 4 && !mg.inv.bogus, 'migration moves local coins and tools once (balance ' + mg.coins + ')');
+  let mg = await e2.wait('migrated'); ok(mg.granted === 321 && mg.coins === 821 && mg.inv.shield === 3 && !mg.inv.cut && mg.inv.free133 === 4 && !mg.inv.bogus, 'migration moves local coins and tools once (balance ' + mg.coins + ')');
   ok(mg.progress.unlocked === 12 && mg.progress.stars[1] === 3 && !mg.progress.stars[999], 'progress backup keeps valid levels only');
   e2.send({ t: 'migrate', coins: 5000 }); const mg2 = await e2.wait('migrated', m => m !== mg); ok(mg2.already && mg2.coins === 821, 'migration cannot be repeated');
   const e3 = new C('E3'); await e3.open(); e3.send({ t: 'migrate', coins: 10 ** 9 }); const mg3 = await e3.wait('migrated'); ok(mg3.granted === 50000 && mg3.capped, 'absurd local balance is capped at 50000');
@@ -223,8 +223,8 @@ const coins = c => S.wallet(c.id).coins;
   const led = fs.readFileSync(path.join(tmp, 'ledger.jsonl'), 'utf8').trim().split('\n').map(JSON.parse); ok(led.length >= 5 && led.every(r => r.id && r.s && typeof r.d === 'number' && typeof r.b === 'number'), 'append-only ledger file written (' + led.length + ' rows)');
   const ids = led.map(r => r.id); ok(new Set(ids).size === ids.length, 'ledger ids are unique');
   const ec = require('../economy').create(S.wallets, tmp, () => {}); const wv = S.wallet(e2.id);
-  ok(ec.invChange(e2.id, wv, 'cut', -1, 't1').ok && wv.inv.cut === 1 && ec.invChange(e2.id, wv, 'cut', -1, 't1').dup && wv.inv.cut === 1, 'inventory consume is idempotent');
-  ok(ec.invChange(e2.id, wv, 'cut', -5, 't2').why === 'no_stock' && wv.inv.cut === 1, 'inventory never goes negative');
+  ok(ec.invChange(e2.id, wv, 'shield', -1, 't1').ok && wv.inv.shield === 2 && ec.invChange(e2.id, wv, 'shield', -1, 't1').dup && wv.inv.shield === 2, 'inventory consume is idempotent');
+  ok(ec.invChange(e2.id, wv, 'shield', -9, 't2').why === 'no_stock' && wv.inv.shield === 2, 'inventory never goes negative');
   e1.send({ t: 'create', difficulty: 'easy', fee: 100 }); const ec1 = await e1.wait('created'); ok(coins(e1) === sy.coins - 100, 'challenge entry still charges the same wallet'); e1.send({ t: 'leave' }); await e1.wait('left');
   // wallet-only link must not steal a running room from the game connection
   const wl = new C('WL', e1.id); wl.ws = new WebSocket('ws://127.0.0.1:' + port); wl.ws.on('message', b => wl.msgs.push(JSON.parse(b))); await new Promise(r => wl.ws.on('open', r));
@@ -246,12 +246,46 @@ const coins = c => S.wallet(c.id).coins;
   S.wallet(sh.id).coins = 5000;
   sh.send({ t: 'buy', item: 'bundle:rescue', txid: 'buy-0000003' }); bo = await sh.wait('bought', m => m.item === 'bundle:rescue'); ok(bo.coins === 4400 && bo.inv.blast === 5 && bo.inv.cut === 5 && bo.inv.swap === 5 && bo.inv.hand === 1, 'bundle adds all items for 600');
   sh.send({ t: 'buy', item: 'bundle:pro', txid: 'buy-0000004' }); bo = await sh.wait('bought', m => m.item === 'bundle:pro'); ok(bo.coins === 2400 && bo.inv.magnet === 10 && bo.inv.blast === 15, 'pro bundle adds 4 tool types for 2000');
-  sh.send({ t: 'intro', tool: 'freeze' }); let it = await sh.wait('introduced'); ok(!it.already && it.inv.freeze === 1, 'first use of a tool is granted once');
-  sh.send({ t: 'intro', tool: 'freeze' }); it = await sh.wait('introduced', m => m !== it); ok(it.already && it.inv.freeze === 1, 'the introductory grant cannot be repeated');
+  sh.send({ t: 'intro', tool: 'freeze' }); let it = await sh.wait('introduced'); ok(!it.already && !S.wallet(sh.id).inv.freeze, 'first use of a tool is only recorded (the game applies it locally)');
+  sh.send({ t: 'intro', tool: 'freeze' }); it = await sh.wait('introduced', m => m !== it); ok(it.already, 'the introductory flag cannot be set twice');
   const lw = new C('LW', sh.id); lw.ws = new WebSocket('ws://127.0.0.1:' + port); lw.ws.on('message', b => lw.msgs.push(JSON.parse(b))); await new Promise(r => lw.ws.on('open', r));
   lw.send({ t: 'hello', deviceId: sh.id, name: 'w', wallet: true }); await sleep(100); lw.send({ t: 'buy', item: 'tool:swap', txid: 'buy-0000005' }); await sleep(150);
   ok(lw.msgs.some(m => m.t === 'bought' && m.coins === 2350), 'the wallet-only link can use the store'); lw.close();
   const lg = fs.readFileSync(path.join(tmp, 'ledger.jsonl'), 'utf8').trim().split('\n').map(JSON.parse); ok(lg.some(r => r.s === 'buy:bundle:pro' && r.d === -2000), 'purchases are in the ledger');
+
+  // VC186: inventory use, daily gifts, daily missions
+  const q = new C('Q'); await q.open(); S.wallet(q.id).inv = { hand: 2, magnet: 1 };
+  q.send({ t: 'sync', iops: [{ id: 'use-0000001', tool: 'hand' }, { id: 'use-0000002', tool: 'hand' }, { id: 'use-0000003', tool: 'hand' }, { id: 'use-0000004', tool: 'bogus' }], intro: ['swap'] });
+  let qs = await q.wait('synced'); ok(qs.iapplied.length === 2 && qs.irejected.map(r => r.why).join() === 'no_stock,bad_tool' && qs.inv.hand === undefined, 'tool use never goes below the stock (' + qs.irejected.map(r => r.why) + ')');
+  q.send({ t: 'sync', iops: [{ id: 'use-0000001', tool: 'hand' }] }); qs = await q.wait('synced', m => m !== qs); ok(qs.iapplied.includes('use-0000001') && !qs.inv.hand, 'a repeated use id is not charged twice');
+  ok(S.wallet(q.id).intro.swap, 'intro flag from sync stored');
+  const ecq = require('../economy').create(S.wallets, tmp, () => {}), wq = S.wallet(q.id), D0 = Date.UTC(2026, 0, 10, 12);
+  let gv = ecq.giftView(wq, D0); ok(gv.day === 1 && !gv.claimed && gv.nextIn === 12 * 3600, 'gift day 1 available, resets at UTC midnight');
+  let gc = ecq.giftClaim(q.id, wq, D0); ok(gc.ok && gc.reward.c === 50 && wq.coins === 550, 'day 1 gives 50 coins'); ok(ecq.giftClaim(q.id, wq, D0 + 3600e3).why === 'already', 'one gift per day');
+  for (let i = 1; i < 6; i++) ecq.giftClaim(q.id, wq, D0 + i * 864e5);
+  ok(wq.coins === 550 + 100 + 150 + 200 + 250 + 300, 'days 2..6 give 100..300 (balance ' + wq.coins + ')');
+  const b0 = wq.inv.blast || 0; gc = ecq.giftClaim(q.id, wq, D0 + 6 * 864e5); ok(gc.reward.c === 500 && gc.reward.inv.blast === 1 && (wq.inv.blast || 0) === b0 + 1, 'day 7 gives 500 coins and a bomb (not doubled)');
+  gv = ecq.giftView(wq, D0 + 7 * 864e5); ok(gv.day === 1 && !gv.streakBroken, 'after day 7 a new cycle starts at day 1');
+  ecq.giftClaim(q.id, wq, D0 + 7 * 864e5); gv = ecq.giftView(wq, D0 + 9 * 864e5); ok(gv.day === 1 && gv.streakBroken, 'a missed day restarts the chain at day 1');
+  const wm = S.wallet(new C('M').id), M0 = Date.UTC(2026, 0, 20, 8), mid = 'mm0000000000001'; const evIds = n => Array.from({ length: n }, (_, i) => 'ev' + n + '-' + i + '-abcdef');
+  const ev = (list, h) => list.map(id => ({ id, k: 'win', h: !!h }));
+  ok(ecq.levelEvents(mid, wm, ev(evIds(3)), M0).length === 3 && ecq.missionView(wm, M0).list[0].claimable, 'three new wins complete the 3-levels mission');
+  ecq.levelEvents(mid, wm, ev(evIds(3)), M0); ok(ecq.missionView(wm, M0).list[0].progress === 3, 'resending the same results does not count again');
+  let mv = ecq.missionView(wm, M0); ok(mv.list.find(x => x.id === 'streak3').claimable && mv.list.find(x => x.id === 'nohelp3').claimable && !mv.list.find(x => x.id === 'wins5').claimable, 'streak and no-helper missions follow the same wins');
+  ecq.levelEvents(mid, wm, [{ id: 'lose-000001', k: 'lose' }], M0); ecq.levelEvents(mid, wm, ev(['h-000000001', 'h-000000002', 'h-000000003'], true), M0);
+  mv = ecq.missionView(wm, M0); ok(mv.list.find(x => x.id === 'wins5').progress === 5 && mv.list.find(x => x.id === 'nohelp3').progress === 3, 'wins with helpers count for wins but not for the no-helper mission');
+  const c0 = wm.coins; ok(ecq.missionClaim(mid, wm, 'wins3', M0).ok && wm.coins === c0 + 500, 'claim 3-levels reward 500'); ok(ecq.missionClaim(mid, wm, 'wins3', M0).why === 'already', 'a mission is claimed once');
+  ok(ecq.missionClaim(mid, wm, 'wins10', M0).why === 'not_done', 'cannot claim an unfinished mission'); ok(ecq.missionClaim(mid, wm, 'all', M0).why === 'not_done', 'the all-missions bonus needs every mission claimed');
+  ecq.levelEvents(mid, wm, ev(evIds(6).map(x => x + 'z')), M0);
+  for (const k of ['wins5', 'wins10', 'streak3', 'nohelp3']) ecq.missionClaim(mid, wm, k, M0);
+  mv = ecq.missionView(wm, M0); ok(mv.all.claimable, 'all missions claimed → bonus ready'); const c1 = wm.coins; ok(ecq.missionClaim(mid, wm, 'all', M0).ok && wm.coins === c1 + 2000, 'all-missions bonus 2000');
+  mv = ecq.missionView(wm, M0 + 864e5); ok(mv.list.every(x => x.progress === 0 && !x.claimed), 'missions reset the next UTC day');
+  const wl2 = new C('Q2'); await wl2.open(); wl2.send({ t: 'gifts', cid: 'c-1' }); const gm = await wl2.wait('gifts'); ok(gm.cid === 'c-1' && gm.rewards.length === 7, 'gifts reply echoes the call id');
+  wl2.send({ t: 'gift_claim', cid: 'c-2' }); const gcm = await wl2.wait('gift_claimed'); ok(gcm.cid === 'c-2' && gcm.coins === 550 && gcm.claimed, 'claim over the wire');
+  wl2.send({ t: 'gift_claim', cid: 'c-3' }); ok((await wl2.wait('error', m => m.cid === 'c-3')).code === 'gift_already', 'second claim the same day is refused');
+  wl2.send({ t: 'sync', evs: evIds(3).map(id => ({ id, k: 'win', h: 0 })) }); const es = await wl2.wait('synced'); ok(es.eacked.length === 3, 'events are acknowledged');
+  wl2.send({ t: 'missions', cid: 'c-4' }); const mm = await wl2.wait('missions'); ok(mm.list[0].claimable && mm.cid === 'c-4', 'missions over the wire');
+  wl2.send({ t: 'mission_claim', id: 'wins3', cid: 'c-5' }); const mcl = await wl2.wait('mission_claimed'); ok(mcl.coins === 1050 && mcl.reward === 500, 'mission claimed over the wire');
 
   // persistence
   S.saveWallets(true); const disk = JSON.parse(fs.readFileSync(path.join(tmp, 'wallets.json'), 'utf8')); ok(disk[d1.id] && disk[d1.id].coins === 600, 'wallets persisted to disk');

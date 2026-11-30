@@ -54,7 +54,7 @@ const rooms = new Map();            // code -> room
 const byDevice = new Map();         // deviceId -> code
 const DIFFS = ['easy', 'medium', 'hard'];
 const STYLES = ['race', 'speed', 'action'];
-const PROTO = 6;                                    // VC180: rooms carry their own settings (fruit count, action events, max players)
+const PROTO = 7;                                    // VC180: rooms carry their own settings (fruit count, action events, max players)
 const EVENTS = ['monkey', 'falcon', 'bee', 'wind', 'spider', 'vortex'];
 const COUNT_MIN = +env('COUNT_MIN', 20), COUNT_MAX = +env('COUNT_MAX', 120), SPEED_COUNT_MIN = +env('SPEED_COUNT_MIN', 50);
 function cleanCount(v, style) {                      // 0 = automatic (the level's own fruit count)
@@ -245,17 +245,24 @@ function handle(ws, m) {
   }
   if (!ws.id) return send(ws, { t: 'error', code: 'no_hello' });
   const w = wallet(ws.id);
-  if (ws.walletOnly && !['wallet', 'sync', 'migrate', 'txns', 'shop', 'buy', 'intro'].includes(m.t)) return send(ws, { t: 'error', code: 'wallet_only' });
+  if (ws.walletOnly && !['wallet', 'sync', 'migrate', 'txns', 'shop', 'buy', 'intro', 'gifts', 'gift_claim', 'missions', 'mission_claim'].includes(m.t)) return send(ws, { t: 'error', code: 'wallet_only' });
 
   if (m.t === 'wallet') return send(ws, { t: 'wallet', coins: w.coins, inv: w.inv });
   if (m.t === 'sync') { // offline-play operations + progress backup; the server balance is the reference
-    const r = economy.syncOps(ws.id, w, m.ops); economy.mergeProgress(w, m.progress); saveWallets();
-    return send(ws, { t: 'synced', coins: w.coins, applied: r.applied, rejected: r.rejected, inv: w.inv });
+    const r = economy.syncOps(ws.id, w, m.ops), ir = economy.useOps(ws.id, w, m.iops), acked = economy.levelEvents(ws.id, w, m.evs, Date.now());
+    if (Array.isArray(m.intro)) for (const k of m.intro.slice(0, 20)) economy.intro(ws.id, w, String(k));
+    economy.mergeProgress(w, m.progress); saveWallets();
+    return send(ws, { t: 'synced', coins: w.coins, applied: r.applied, rejected: r.rejected, iapplied: ir.applied, irejected: ir.rejected, eacked: acked, inv: w.inv });
   }
   if (m.t === 'migrate') { const r = economy.migrate(ws.id, w, m); saveWallets(); return send(ws, Object.assign({ t: 'migrated', coins: w.coins, inv: w.inv, progress: w.progress || null }, r)); }
-  if (m.t === 'shop') return send(ws, Object.assign({ t: 'shop', coins: w.coins, inv: w.inv }, economy.shopView()));
-  if (m.t === 'buy') { const r = economy.buy(ws.id, w, m.item, m.txid); saveWallets(); return send(ws, r.ok ? { t: 'bought', item: m.item, txid: m.txid, coins: w.coins, inv: w.inv, dup: !!r.dup } : { t: 'error', code: r.why === 'insufficient' ? 'no_coins' : 'shop_' + r.why, coins: w.coins, fee: r.price, item: m.item, txid: m.txid }); }
-  if (m.t === 'intro') { const r = economy.intro(ws.id, w, String(m.tool)); saveWallets(); return send(ws, r.ok ? { t: 'introduced', tool: m.tool, already: !!r.already, coins: w.coins, inv: w.inv } : { t: 'error', code: 'shop_' + r.why }); }
+  const re = o => send(ws, m.cid ? Object.assign(o, { cid: String(m.cid).slice(0, 40) }) : o); // calls from the wallet link are matched by cid
+  if (m.t === 'shop') return re(Object.assign({ t: 'shop', coins: w.coins, inv: w.inv }, economy.shopView()));
+  if (m.t === 'buy') { const r = economy.buy(ws.id, w, m.item, m.txid); saveWallets(); return re(r.ok ? { t: 'bought', item: m.item, txid: m.txid, coins: w.coins, inv: w.inv, dup: !!r.dup } : { t: 'error', code: r.why === 'insufficient' ? 'no_coins' : 'shop_' + r.why, coins: w.coins, fee: r.price, item: m.item, txid: m.txid }); }
+  if (m.t === 'intro') { const r = economy.intro(ws.id, w, String(m.tool)); saveWallets(); return re(r.ok ? { t: 'introduced', tool: m.tool, already: !!r.already, coins: w.coins } : { t: 'error', code: 'shop_' + r.why }); }
+  if (m.t === 'gifts') return re(Object.assign({ t: 'gifts', coins: w.coins }, economy.giftView(w, Date.now())));
+  if (m.t === 'gift_claim') { const r = economy.giftClaim(ws.id, w, Date.now()); saveWallets(); return re(r.ok ? Object.assign({ t: 'gift_claimed', coins: w.coins, inv: w.inv, reward: r.reward }, economy.giftView(w, Date.now())) : { t: 'error', code: 'gift_' + r.why, coins: w.coins }); }
+  if (m.t === 'missions') return re(Object.assign({ t: 'missions', coins: w.coins }, economy.missionView(w, Date.now())));
+  if (m.t === 'mission_claim') { const r = economy.missionClaim(ws.id, w, String(m.id), Date.now()); saveWallets(); return re(r.ok ? Object.assign({ t: 'mission_claimed', coins: w.coins, reward: r.reward }, economy.missionView(w, Date.now())) : { t: 'error', code: 'mission_' + r.why, coins: w.coins }); }
   if (m.t === 'txns') return send(ws, { t: 'txns', coins: w.coins, list: w.log.slice(-Math.min(60, Math.max(1, Math.floor(+m.limit) || 30))).reverse() });
 
   if (m.t === 'create') {

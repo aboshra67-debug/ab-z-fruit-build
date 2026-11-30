@@ -90,7 +90,8 @@ function create(wallets, dataDir, save) {
     w.migrated = Date.now();
     if (grant > 0) change(id, w, grant, 'migrate', 'migrate-' + id.slice(0, 20));
     const inv = {};
-    if (m.def149 && typeof m.def149 === 'object') for (const k of ['cut', 'shield', 'spray', 'fan', 'anchor']) { const v = Math.floor(+m.def149[k]); if (v > 0) inv[k] = Math.min(v, 999); }
+    if (m.def149 && typeof m.def149 === 'object') for (const k of ['shield', 'spray', 'fan', 'anchor']) { const v = Math.floor(+m.def149[k]); // 'cut' stays a local pool in the game; the store scissors live in the account inventory
+       if (v > 0) inv[k] = Math.min(v, 999); }
     const free = Math.floor(+m.free133); if (free > 0) inv.free133 = Math.min(free, 999);
     for (const k of Object.keys(inv)) w.inv[k] = (w.inv[k] || 0) + inv[k];
     mergeProgress(w, m.progress);
@@ -138,16 +139,86 @@ function create(wallets, dataDir, save) {
     save();
     return { ok: true, balance: w.coins, inv: w.inv, price };
   }
-  /** the first use of each tool is free once per account: grants one unit the first time it is asked for. */
+  /** the first use of each tool is free once per account; the game applies it locally, the server only remembers the flag. */
   function intro(id, w, tool) {
     if (!Object.prototype.hasOwnProperty.call(CAT.tools, tool)) return { ok: false, why: 'bad_tool' };
     const g = w.intro || (w.intro = {});
-    if (g[tool]) return { ok: true, already: true, inv: w.inv };
-    g[tool] = Date.now(); w.inv[tool] = (w.inv[tool] || 0) + 1;
-    record(id, w, { txid: 'intro-' + tool, delta: 0, src: 'intro:' + tool });
-    save();
-    return { ok: true, inv: w.inv };
+    if (g[tool]) return { ok: true, already: true };
+    g[tool] = Date.now(); save();
+    return { ok: true };
   }
-  return { LIMITS, acct, change, syncOps, migrate, mergeProgress, invChange, buy, intro, shopView };
+  /** inventory consumption reported by the offline game: each use is one idempotent operation, never more than the stock. */
+  function useOps(id, w, ops) {
+    const applied = [], rejected = [];
+    if (!Array.isArray(ops)) return { applied, rejected };
+    for (const op of ops.slice(0, LIMITS.opsPerSync)) {
+      const txid = op && typeof op.id === 'string' && /^[A-Za-z0-9_-]{8,64}$/.test(op.id) ? op.id : null; if (!txid) continue;
+      if (!op.tool || !Object.prototype.hasOwnProperty.call(CAT.tools, String(op.tool))) { rejected.push({ id: txid, why: 'bad_tool' }); continue; }
+      const r = invChange(id, w, String(op.tool), -1, txid);
+      if (r.ok) applied.push(txid); else { w.tx.push('i:' + txid); rejected.push({ id: txid, why: r.why }); }
+    }
+    save();
+    return { applied, rejected };
+  }
+
+  /* ---- daily gifts (UTC day, server clock) ---- */
+  const GIFTS = [{ c: 50 }, { c: 100 }, { c: 150 }, { c: 200 }, { c: 250 }, { c: 300 }, { c: 500, inv: { blast: 1 } }];
+  const utcDay = now => Math.floor(now / 864e5);
+  function giftView(w, now) {
+    const d = utcDay(now), g = w.gift || { last: -1, day: 0 };
+    const claimed = g.last === d;
+    const day = claimed ? g.day : (g.last === d - 1 ? g.day % 7 + 1 : 1);
+    return { day, claimed, rewards: GIFTS, nextIn: Math.max(0, Math.ceil(((d + 1) * 864e5 - now) / 1000)), streakBroken: !claimed && g.last >= 0 && g.last < d - 1 };
+  }
+  function giftClaim(id, w, now) {
+    const v = giftView(w, now); if (v.claimed) return { ok: false, why: 'already' };
+    const d = utcDay(now), r = GIFTS[v.day - 1];
+    change(id, w, r.c, 'gift', 'gift-' + d);
+    if (r.inv) for (const k of Object.keys(r.inv)) w.inv[k] = (w.inv[k] || 0) + r.inv[k];
+    w.gift = { last: d, day: v.day }; save();
+    return { ok: true, day: v.day, reward: r };
+  }
+
+  /* ---- daily missions (reset at UTC midnight; only new level results count, each result id once) ---- */
+  const MISSIONS = [
+    { id: 'wins3', kind: 'wins', target: 3, reward: 500 }, { id: 'wins5', kind: 'wins', target: 5, reward: 1000 }, { id: 'wins10', kind: 'wins', target: 10, reward: 2500 },
+    { id: 'streak3', kind: 'streak', target: 3, reward: 750 }, { id: 'nohelp3', kind: 'nohelp', target: 3, reward: 1000 }];
+  const ALL_REWARD = 2000;
+  function mday(w, now) {
+    const d = utcDay(now);
+    if (!w.m || w.m.d !== d) w.m = { d, wins: 0, nohelp: 0, streak: 0, best: 0, claimed: {}, seen: [] };
+    return w.m;
+  }
+  function levelEvents(id, w, evs, now) {
+    const acked = []; if (!Array.isArray(evs)) return acked;
+    const m = mday(w, now);
+    for (const e of evs.slice(0, 60)) {
+      const nid = e && typeof e.id === 'string' && /^[A-Za-z0-9_-]{8,64}$/.test(e.id) ? e.id : null; if (!nid) continue;
+      acked.push(nid);
+      if (m.seen.includes(nid) || (w.tx && w.tx.includes('e:' + nid))) continue;
+      m.seen.push(nid); if (m.seen.length > 400) m.seen.shift();
+      w.tx.push('e:' + nid); if (w.tx.length > LIMITS.txidMemory) w.tx.splice(0, w.tx.length - LIMITS.txidMemory);
+      if (e.k === 'win') { if (m.wins >= 200) continue; m.wins++; m.streak++; m.best = Math.max(m.best, m.streak); if (!e.h) m.nohelp++; }
+      else if (e.k === 'lose') m.streak = 0;
+    }
+    if (acked.length) save();
+    return acked;
+  }
+  function missionView(w, now) {
+    const m = mday(w, now), pv = { wins: m.wins, streak: m.best, nohelp: m.nohelp };
+    const list = MISSIONS.map(x => { const p = Math.min(x.target, pv[x.kind]); return { id: x.id, target: x.target, progress: p, reward: x.reward, claimed: !!m.claimed[x.id], claimable: p >= x.target && !m.claimed[x.id] }; });
+    const allDone = list.every(x => x.claimed);
+    return { day: m.d, list, all: { reward: ALL_REWARD, claimed: !!m.claimed.all, claimable: allDone && !m.claimed.all }, nextIn: Math.max(0, Math.ceil(((m.d + 1) * 864e5 - now) / 1000)) };
+  }
+  function missionClaim(id, w, mid, now) {
+    const v = missionView(w, now), m = w.m;
+    const x = mid === 'all' ? { id: 'all', ...v.all } : v.list.find(q => q.id === mid);
+    if (!x) return { ok: false, why: 'bad_mission' };
+    if (x.claimed) return { ok: false, why: 'already' };
+    if (!x.claimable) return { ok: false, why: 'not_done' };
+    change(id, w, x.reward, 'mission', 'm-' + m.d + '-' + mid); m.claimed[mid] = Date.now(); save();
+    return { ok: true, reward: x.reward };
+  }
+  return { LIMITS, acct, change, syncOps, migrate, mergeProgress, invChange, buy, intro, useOps, giftView, giftClaim, levelEvents, missionView, missionClaim, shopView };
 }
 module.exports = { create, LIMITS };
