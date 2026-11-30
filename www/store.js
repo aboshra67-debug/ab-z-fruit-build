@@ -55,9 +55,10 @@
     $('stTitle185').textContent = T('title'); $('stCoins185').textContent = coinsNow();
     var tabs = $('stTabs185').children; ['tools', 'bundles', 'coins'].forEach(function (k, i) { tabs[i].textContent = T(k); tabs[i].className = k === tab ? 'on' : ''; });
     updateAd();
-    var el = $('stList185'), h = '';
+    var el = $('stList185'), h = ''; 
     if (!shop) { el.innerHTML = ''; return; }
     var iv = inv(), bal = coinsNow();
+    if(shop.offer && shop.offer.end>Date.now()) h+='<p class="st185note">'+esc(shop.offer.title)+' · '+shop.offer.percent+'% '+(L()===EN?'off':'خصم')+'</p>';
     if (tab === 'tools') {
       h += '<div class="st185grid">';
       BORDER_ORDER.forEach(function (k) {
@@ -73,7 +74,7 @@
     } else {
       h += '<p class="st185note">' + esc(T('packNote')) + '</p>';
       h += '<div class="st185grid">';
-      shop.packs.forEach(function (p) { h += '<div class="st185card pack"><img class="ic" src="assets/el/coin64.png" alt=""><b>' + p.coins.toLocaleString(L() === EN ? 'en-US' : 'ar-EG') + '</b><small>' + esc(T('p_' + p.id)) + '</small><button type="button" class="buy soon" disabled>' + esc(T('soon')) + '</button></div>'; });
+      shop.packs.forEach(function (p) { h += '<div class="st185card pack"><img class="ic" src="assets/el/coin64.png" alt=""><b>' + p.coins.toLocaleString(L() === EN ? 'en-US' : 'ar-EG') + '</b><small>' + esc(T('p_' + p.id)) + '</small><button type="button" class="buy" data-interest="'+esc(p.id)+'">'+(L()===EN?'Notify me':'مهتم بالشراء')+'</button></div>'; });
       h += '</div>';
     }
     if (el._h187 === h) return;
@@ -84,14 +85,15 @@
     var price = item.indexOf('tool:') === 0 ? shop.tools[item.slice(5)] : shop.bundles[item.slice(7)].price;
     if (coinsNow() < price) { toast(T('need')); return; }
     busy[item] = 1; render();
-    ZFWallet.call({ t: 'buy', item: item, txid: uid() }, function (m) {
+    ZFWallet.call({ t: 'buy', item: item, txid: uid(), quote:price }, function (m) {
       delete busy[item];
-      if (m.t === 'bought') toast(T('bought')); else if (m.code === 'no_coins') toast(T('need')); else toast(T('offline'));
+      if (m.t === 'bought') toast(T('bought')); else if (m.code === 'no_coins') toast(T('need')); else if(m.code==='shop_price_changed'){toast(L()===EN?'Price changed':'السعر اتغير، راجع السعر الجديد');load();} else toast(T('offline'));
       render();
     });
   }
   function open() { if (window.ZF) ZF.show('sStore185'); tab = 'tools'; $('stList185').scrollTop = 0; render(); load(); }
   document.addEventListener('DOMContentLoaded', function () {
+    $('stList185').addEventListener('click',function(e){var b=e.target.closest('[data-interest]');if(b&&window.ZF_LOGIN195)ZF_LOGIN195.interest(b.dataset.interest);});
     $('stAd187').addEventListener('click', watchStore); $('btnStore185').addEventListener('click', open); $('menuPill185').addEventListener('click', open);
     $('stBack185').addEventListener('click', function () { ZF.menu(); });
     $('stTabs185').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; tab = b.getAttribute('data-tab'); $('stList185').scrollTop = 0; render(); });

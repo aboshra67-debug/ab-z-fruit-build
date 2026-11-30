@@ -1,0 +1,53 @@
+name: VC195 P4 signed Android candidate
+on:
+  push:
+    branches: [vc195-owner-login-test]
+    paths-ignore: ['out/**']
+  pull_request:
+    branches: [vc194-build]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - name: Check exact source and existing signing key
+        run: |
+          test -f app/test-debug.keystore
+          test -f www/guest195.js
+          test -f www/login195.js
+          node --check www/guest195.js
+          node --check www/login195.js
+          node --check www/wallet.js
+          node --check www/online.js
+          node --check www/store.js
+      - name: Build signed test APK
+        env:
+          ZF_GOOGLE_CLIENT_ID: ${{ vars.ZF_GOOGLE_CLIENT_ID }}
+        run: gradle --no-daemon assembleDebug
+      - name: Verify certificate and package
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          cp app/build/outputs/apk/debug/app-debug.apk out/ABZFruit_VC195_P4_TEST_SIGNED.apk
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$BT/apksigner" verify --verbose --print-certs out/ABZFruit_VC195_P4_TEST_SIGNED.apk | tee out/VERIFY_VC195.txt
+          grep -qi '8a9d7359216034cd71d2060fbbad454ace828124c0d3691636f3d53df914a28a' out/VERIFY_VC195.txt
+          "$BT/zipalign" -c 4 out/ABZFruit_VC195_P4_TEST_SIGNED.apk
+          "$BT/aapt2" dump badging out/ABZFruit_VC195_P4_TEST_SIGNED.apk | grep '^package:' | tee -a out/VERIFY_VC195.txt
+          grep -q "name='com.absoftware.zfruit' versionCode='195' versionName='2.0.2'" out/VERIFY_VC195.txt
+          sha256sum out/ABZFruit_VC195_P4_TEST_SIGNED.apk | tee -a out/VERIFY_VC195.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ABZFruit-VC195-P4-test-signed
+          path: out/*

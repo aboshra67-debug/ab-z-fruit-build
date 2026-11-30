@@ -10,10 +10,11 @@ android {
         applicationId "com.absoftware.zfruit"
         minSdk 24
         targetSdk 34
+        resValue "string", "zf_google_client_id", (System.getenv("ZF_GOOGLE_CLIENT_ID") ?: "not-configured")
         // every CI build gets a higher versionCode, so each APK installs over the previous one
         def runNo = (System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger()
-        versionCode 194
-        versionName "2.0.1"
+        versionCode 195
+        versionName "2.0.2"
     }
 
     signingConfigs {
@@ -63,4 +64,5 @@ android {
 dependencies {
     // VC193: Google AdMob (rewarded ads only)
     implementation 'com.google.android.gms:play-services-ads:23.3.0'
+    implementation 'com.google.android.gms:play-services-auth:21.2.0'
 }
