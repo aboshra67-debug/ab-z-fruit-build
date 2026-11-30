@@ -152,6 +152,7 @@ function finishRoom(room) {
   room.state = 'done';
   clearTimeout(room.timer);
   const ranked = rankPlayers(room);
+  if(pg)arena199.record(ranked);
   const paying = ranked.filter(p => p.paid);
   const pot = Math.floor(roomPot(room) * (100 - CFG.cutPct) / 100);
   const shares = payoutShares(ranked.length);
@@ -164,7 +165,7 @@ function finishRoom(room) {
   saveWallets(true);
   for (const p of room.players.values()) {
     if (byDevice.get(p.id) === room.code) byDevice.delete(p.id);
-    send(p.ws, { t: 'result', style: room.style, ranking: out, pot, coins: wallet(p.id).coins });
+    send(p.ws, { t: 'result', arenaOpponent: ranked.length===2 && wallets[ranked.find(q=>q.id!==p.id).id]?.identity ? arena199.pid(ranked.find(q=>q.id!==p.id).id) : null, style: room.style, ranking: out, pot, coins: wallet(p.id).coins });
   }
   room.timer = later(() => rooms.delete(room.code), CFG.doneKeepMs);
 }
@@ -244,13 +245,14 @@ wss.on('connection', ws => {
     if(pg)event(()=>handle(ws,m),true).catch(()=>{if(ws.readyState===1)ws.send(JSON.stringify({t:'error',code:'server'}));});else try { handle(ws, m); } catch (e) { console.error('handler', e); send(ws, { t: 'error', code: 'server' }); }
   });
   ws.on('close', () => {if(pg)event(()=>leaveSocket(ws)).catch(()=>{});else leaveSocket(ws);});
-  send(ws, { t: 'hi', proto: PROTO, googleAuth: googleProduction196.ready(process.env,Boolean(pg)), events: EVENTS, countMin: COUNT_MIN, countMax: COUNT_MAX, speedCountMin: SPEED_COUNT_MIN, prices: CFG.prices, fee: CFG.entryFee, feeMin: FEE_MIN, feeMax: FEE_MAX, secsMin: SECS_MIN, secsMax: SECS_MAX, max: CFG.maxPlayers, levels: CFG.levels, durations: CFG.durations });
+  send(ws, { t: 'hi', proto: PROTO, arena199: Boolean(pg), googleAuth: googleProduction196.ready(process.env,Boolean(pg)), events: EVENTS, countMin: COUNT_MIN, countMax: COUNT_MAX, speedCountMin: SPEED_COUNT_MIN, prices: CFG.prices, fee: CFG.entryFee, feeMin: FEE_MIN, feeMax: FEE_MAX, secsMin: SECS_MIN, secsMax: SECS_MAX, max: CFG.maxPlayers, levels: CFG.levels, durations: CFG.durations });
 });
 setInterval(() => { wss.clients.forEach(ws => { if (!ws.alive) return ws.terminate(); ws.alive = false; try { ws.ping(); } catch (e) { } }); }, 25000).unref();
 
 function myRoom(ws) { return ws.id ? rooms.get(byDevice.get(ws.id)) : null; }
 
 function leaveSocket(ws) {
+  arena199.leave(ws);
   const room = myRoom(ws); if (!room) return;
   const p = room.players.get(ws.id); if (!p || p.ws !== ws) return;
   p.ws = null;
@@ -266,6 +268,14 @@ function removePlayer(room, p, why) { // lobby only: refund and drop
   pushRoom(room);
 }
 
+const arena199=require('./arena199').create({wallets,byDevice,send,start:(a,b)=>{
+ if(!pg||byDevice.has(a.id)||byDevice.has(b.id))return false;
+ const code=newCode();if(!code)return false;
+ const room={code,style:'race',difficulty:'medium',fee:0,secs:180,count:0,events:EVENTS.slice(),max:2,host:a.id,state:'lobby',players:new Map(),created:Date.now()};
+ rooms.set(code,room);addPlayer(room,a);addPlayer(room,b);touchLobby(room);
+ for(const ws of [a,b])send(ws,{t:'joined',code,room:roomView(room),coins:wallet(ws.id).coins});
+ return true;
+}});
 function handle(ws, m) {
   if (m.t === 'google_auth') {
     if(!googleProduction196.ready(process.env,Boolean(pg)))return send(ws,{t:'google_result',ok:false,error:'google_not_configured'});
@@ -321,6 +331,7 @@ function handle(ws, m) {
   const w = wallet(ws.id);
   if(w.blocked) return send(ws,{t:"error",code:"blocked"});
   if(w.identity&&ws.authHash!==w.authHash)return send(ws,{t:"error",code:"auth_required"});
+  if (pg&&arena199.handle(ws,m))return;
   if (ws.walletOnly && !['wallet', 'sync', 'migrate', 'txns', 'shop', 'buy', 'intro', 'gifts', 'gift_claim', 'missions', 'mission_claim', 'ad_begin', 'ad_claim', 'purchase_interest', 'presence'].includes(m.t)) return send(ws, { t: 'error', code: 'wallet_only' });
 
   if (m.t === 'wallet') return send(ws, { t: 'wallet', coins: w.coins, inv: w.inv });
