@@ -58,6 +58,7 @@ function writeWallets() {
 }
 const economy = require('./economy').create(wallets, CFG.dataDir, () => saveWallets(), pg);
 const google195 = require('./google195');
+const googleProduction196 = require('./google-production196');
 const guest195 = require('./guest195');
 const owner195 = require('./owner195').create({dataDir:CFG.dataDir,wallets,economy,saveWallets,storage:pg});
 function wallet(id) { return economy.acct(id, CFG.startCoins); }
@@ -261,6 +262,7 @@ function removePlayer(room, p, why) { // lobby only: refund and drop
 
 function handle(ws, m) {
   if (m.t === 'google_auth') {
+    if(!googleProduction196.ready(process.env,Boolean(pg)))return send(ws,{t:'google_result',ok:false,error:'google_not_configured'});
     if(ws.googleBusy || ws.id || (ws.googleLast && Date.now()-ws.googleLast<5000))return send(ws,{t:'google_result',ok:false,error:'rate'});
     const id=String(m.deviceId||'');if(!/^[A-Za-z0-9_-]{16,64}$/.test(id))return send(ws,{t:'google_result',ok:false,error:'bad_device'});
     ws.googleBusy=true;ws.googleLast=Date.now();
