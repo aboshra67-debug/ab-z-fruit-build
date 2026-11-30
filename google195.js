@@ -35,4 +35,15 @@ function recover(wallets,identity){
  w.authHash=sessionHash(session);w.lastSeen=Date.now();
  return {walletId,session,snapshot};
 }
-module.exports={verify,bind,match,recover};
+// Explicit Google registration: never claim or transfer an unverified legacy guest wallet.
+function createAccount(wallets,localId,identity,startCoins){
+ if(wallets[localId]?.identity&&wallets[localId].identity.sub!==identity.sub)throw Error('device_already_linked');
+ if(Object.values(wallets).some(w=>w.identity?.sub===identity.sub))throw Error('account_on_other_device');
+ if(!Number.isSafeInteger(startCoins)||startCoins<0)throw Error('invalid_start_coins');
+ let walletId;do{walletId=crypto.randomBytes(24).toString('hex');}while(Object.hasOwn(wallets,walletId));
+ const now=Date.now(),session=crypto.randomBytes(32).toString('hex');
+ const snapshot={coins:startCoins,inv:{},intro:{},progress:{unlocked:1,stars:{}}};
+ wallets[walletId]={...JSON.parse(JSON.stringify(snapshot)),created:now,lastSeen:now,migrated:now,identity,authHash:sessionHash(session),tx:[],log:[]};
+ return {walletId,session,snapshot};
+}
+module.exports={verify,bind,match,recover,createAccount};
