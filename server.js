@@ -279,9 +279,11 @@ function handle(ws, m) {
       // Keep the existing guest wallet untouched; never silently merge balances.
       if(m.recover===true){
         if(!pg)return send(ws,{t:'google_result',ok:false,error:'recovery_requires_postgres'});
+        const local=Object.hasOwn(wallets,id)?wallets[id]:null;
+        if(local?.identity&&local.identity.sub!==identity.sub)return send(ws,{t:'google_result',ok:false,error:'device_already_linked'});
         let restored;try{restored=google195.recover(wallets,identity);}catch(e){return send(ws,{t:'google_result',ok:false,error:String(e.message).slice(0,100)});}
         if(saveWallets(true)===false)throw Error('storage_failed');
-        return send(ws,{t:'google_result',ok:true,session:restored.session,walletId:restored.walletId,name:identity.name,recovered:true});
+        return send(ws,{t:'google_result',ok:true,...restored,name:identity.name,recovered:true});
       }
       const linkError=guest195.mayLink(Object.hasOwn(wallets,id)?wallets[id]:null,m.guestProof);if(linkError)return send(ws,{t:'google_result',ok:false,error:linkError});
       let session;try{session=google195.bind(wallets,id,identity);}catch(e){return send(ws,{t:'google_result',ok:false,error:String(e.message).slice(0,100)});}
