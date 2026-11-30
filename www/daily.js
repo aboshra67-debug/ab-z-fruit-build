@@ -59,7 +59,7 @@
       h += '<div class="st185row ms186"><div class="tx"><b>' + esc(mTitle(x)) + '</b><div class="bar"><i style="width:' + Math.round(x.progress / x.target * 100) + '%"></i><em>' + x.progress + ' / ' + x.target + '</em></div></div><div class="rw"><img src="assets/el/coin.png" alt=""><b>' + x.reward + '</b></div>' + btn(x.id, x) + '</div>';
     });
     var a = missions.all; h += '<div class="st185row ms186 all"><div class="tx"><b>' + esc(T('all')) + '</b><small>' + esc(T('allSub')) + '</small></div><div class="rw"><img src="assets/el/coin.png" alt=""><b>' + a.reward + '</b></div>' + btn('all', a) + '</div>';
-    h += '<p class="st185note">' + esc(T('msHint')) + ' · ' + esc(T('resets')) + ' ' + left(missions.nextIn) + '</p>';
+    var ws0 = window.ZFWallet && ZFWallet.state ? ZFWallet.state() : {}; h += '<p class="st185note" style="font-size:12px">' + (L() === EN ? 'Pending results: ' : 'نتايج مستنية الإرسال: ') + (ws0.evs || 0) + ' · ' + (L() === EN ? 'server: ' : 'السيرفر: ') + (ws0.ok ? new Date(ws0.ok).toLocaleTimeString() : (L() === EN ? 'not reached yet' : 'لسه ماردش')) + '</p>' + '<p class="st185note">' + esc(T('msHint')) + ' · ' + esc(T('resets')) + ' ' + left(missions.nextIn) + '</p>';
     $('msList186').innerHTML = h;
   }
   function btn(id, x) { return '<button type="button" class="buy ms' + (x.claimed ? ' done' : (x.claimable ? '' : ' short')) + '" data-id="' + id + '"' + (x.claimable ? '' : ' disabled') + '>' + esc(x.claimed ? T('done') : T('claimBtn')) + '</button>'; }

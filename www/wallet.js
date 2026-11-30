@@ -9,7 +9,7 @@
   var URL = window.ZF_ONLINE_URL || LS.get('zf_online_url') || 'wss://challenge-server-production-31308fc7.up.railway.app';
   var st = { last: null, pend: [], mig: false, prog: '', iop: [], intro: {}, ipend: [], evs: [] };
   try { var s0 = JSON.parse(LS.get(KEY) || '{}'); if (s0 && typeof s0 === 'object') { if (typeof s0.last === 'number') st.last = s0.last; if (Array.isArray(s0.pend)) st.pend = s0.pend.filter(function (o) { return o && typeof o.id === 'string' && isFinite(o.d); }).slice(-2000); st.mig = !!s0.mig; st.prog = String(s0.prog || ''); ['iop', 'ipend', 'evs'].forEach(function (k) { if (Array.isArray(s0[k])) st[k] = s0[k].slice(-500); }); if (s0.intro && typeof s0.intro === 'object') st.intro = s0.intro; } } catch (e) { }
-  var ws = null, up = false, applying = false, timer = null, idle = null, retry = 0, busy = false, inv = null, calls = [];
+  var lastOk = 0, ws = null, up = false, applying = false, timer = null, idle = null, retry = 0, busy = false, inv = null, calls = [];
   try { inv = JSON.parse(LS.get(KEY + 'inv') || 'null'); } catch (e) { inv = null; }
   function inform() { if (window.ZF && ZF.onInv185) { try { ZF.onInv185(); } catch (e) { } } }
   function setInv(i) { if (i && typeof i === 'object') { inv = i; LS.set(KEY + 'inv', JSON.stringify(i)); } }
@@ -48,7 +48,7 @@
     ws.onopen = function () { if (mine !== ws) return; send({ t: 'hello', deviceId: deviceId(), name: 'wallet', wallet: true }); };
     ws.onmessage = function (ev) {
       var m; try { m = JSON.parse(ev.data); } catch (e) { return; }
-      if (m.t === 'welcome') { up = true; busy = false; retry = 0; step(); }
+      if (m.t === 'welcome') { up = true; lastOk = Date.now(); busy = false; retry = 0; step(); }
       else if (m.t === 'migrated') onMigrated(m);
       else if (m.t === 'synced') onSynced(m);
       else if (m.cid) onCall(m);
@@ -87,7 +87,7 @@
     var edone = {}; (m.eacked || []).forEach(function (i) { edone[i] = 1; }); var hadEv = st.evs.some(function (o) { return edone[o.id]; });
     st.evs = st.evs.filter(function (o) { return !edone[o.id]; });
     if (st.sentProg) { st.prog = st.sentProg; st.sentProg = ''; }
-    setInv(m.inv); store(); inform();
+    lastOk = Date.now(); setInv(m.inv); store(); inform();
     if (typeof m.coins === 'number') setLocal(m.coins + pendSum());
     if (st.pend.length || st.iop.length || st.evs.length) later(500); else if (calls.length) flushCalls();
     if (hadEv && window.ZF_DAILY186) ZF_DAILY186.refresh();
@@ -119,7 +119,7 @@
   function introLeft(k) { return !st.intro[k]; }
   /** a finished classic level: counted once on the server for the daily missions */
   function levelEnd(win, helpers) { st.evs.push({ id: uid(), k: win ? 'win' : 'lose', h: helpers ? 1 : 0, t: Date.now() }); if (st.evs.length > 500) st.evs.splice(0, st.evs.length - 500); store(); later(2500); }
-  window.ZFWallet = { call: call, count: count, useTool: useTool, introFree: introFree, introLeft: introLeft, levelEnd: levelEnd, onInv: null, inv: function () { return inv || {}; }, changed: changed, server: server, start: function () { later(300); }, state: function () { return { mig: st.mig, pend: st.pend.length, last: st.last, inv: inv }; }, _flush: run };
+  window.ZFWallet = { call: call, count: count, useTool: useTool, introFree: introFree, introLeft: introLeft, levelEnd: levelEnd, onInv: null, inv: function () { return inv || {}; }, changed: changed, server: server, start: function () { later(300); }, state: function () { return { mig: st.mig, pend: st.pend.length, evs: st.evs.length, ok: lastOk, link: up, last: st.last, inv: inv }; }, _flush: run };
   window.addEventListener('online', function () { retry = 0; later(1000); });
   window.addEventListener('load', function () { setTimeout(function () { var a = api(); if (a && st.last === null) { st.last = a.get(); store(); } run(); }, 4000); });
 })();
