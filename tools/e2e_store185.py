@@ -15,7 +15,7 @@ async def coins(pg): return await pg.evaluate("ZF.save.coins")
 async def main():
     async with async_playwright() as p:
         b=await p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
-        for (w,h,tag) in ((412,915,'a'),(360,640,'b')):
+        for (w,h,tag) in ((412,915,'a'),(360,640,'b'),(360,560,'c')):
             ctx=await b.new_context(viewport={'width':w,'height':h})
             await ctx.add_init_script("window.ZF_ONLINE_URL='ws://127.0.0.1:8499';if(!localStorage.getItem('zfruit_v1'))localStorage.setItem('zfruit_v1',JSON.stringify({unlocked:3,stars:{},coins:3000,sound:0,vib:0,lang:'ar'}));")
             pg=await ctx.new_page(); errs=[]; pg.on('pageerror',lambda e:errs.append(str(e))); pg.on('response',lambda r: errs.append('404 '+r.url) if r.status==404 else None)
@@ -24,13 +24,16 @@ async def main():
             await pg.wait_for_function("ZFWallet.state().mig===true",timeout=15000)
             bal=await coins(pg); ok(bal==3500,'[%s] migrated: 3000 local + 500 start = %s'%(tag,bal))
             await pg.screenshot(path=OUT+'/%s_menu.png'%tag)
-            await pg.click('#btnStore185'); await pg.wait_for_function("document.querySelectorAll('#stList185 .st185row').length>0",timeout=10000)
-            ok(await pg.locator('#stList185 .st185row').count()==7,'[%s] seven tools listed'%tag)
+            await pg.click('#btnStore185'); await pg.wait_for_function("document.querySelectorAll('#stList185 .st185card').length>0",timeout=10000)
+            ok(await pg.locator('#stList185 .st185card').count()==7,'[%s] seven tools listed'%tag)
             prices=await pg.evaluate("[...document.querySelectorAll('#stList185 .buy span')].map(e=>+e.textContent).join(',')")
             ok(prices=='25,50,50,50,100,100,150','[%s] tool prices follow the plan: %s'%(tag,prices))
             await pg.screenshot(path=OUT+'/%s_tools.png'%tag)
+            await pg.evaluate("document.getElementById('stList185').scrollTop=99999"); await pg.wait_for_timeout(200)
+            ok(await pg.evaluate("(()=>{const l=document.getElementById('stList185'),c=[...l.querySelectorAll('.st185card')].pop().getBoundingClientRect();return c.bottom<=innerHeight-8&&l.scrollTop+l.clientHeight>=l.scrollHeight-2})()"),'[%s] after scrolling, the last tool is fully visible above the screen edge'%tag)
+            await pg.evaluate("document.getElementById('stList185').scrollTop=0")
             await pg.click('#stList185 [data-item="tool:hand"]'); ok(await pg.wait_for_function("ZF.save.coins===3475",timeout=8000) is not None,'[%s] buying a tool charges 25 (3475)'%tag)
-            await pg.wait_for_function("document.querySelector('#stList185 .st185row em')!==null",timeout=5000); ok('1' in await pg.inner_text('#stList185 .st185row em'),'[%s] owned count shows 1'%tag)
+            await pg.wait_for_function("document.querySelector('#stList185 .st185card .own')!==null",timeout=5000); ok('1' in await pg.inner_text('#stList185 .st185card .own'),'[%s] owned count shows 1'%tag)
             await pg.click('#stTabs185 [data-tab=bundles]'); ok(await pg.locator('#stList185 .st185row.bundle').count()==8,'[%s] eight bundles'%tag)
             await pg.screenshot(path=OUT+'/%s_bundles.png'%tag)
             await pg.click('#stList185 [data-item="bundle:pro"]'); ok(await pg.wait_for_function("ZF.save.coins===1475",timeout=8000) is not None,'[%s] pro bundle charges 2000 (1475)'%tag)
@@ -42,7 +45,7 @@ async def main():
             await pg.click('#menuPill185'); await pg.wait_for_function("!document.getElementById('sStore185').classList.contains('hidden')",timeout=3000); ok(True,'[%s] the (+) on the coin balance opens the store'%tag)
             # offline
             await ctx.set_offline(True); await pg.click('#stBack185'); await pg.click('#btnStore185'); 
-            await pg.wait_for_function("document.getElementById('stStatus185') && !document.getElementById('stStatus185').classList.contains('hidden')||document.querySelectorAll('#stList185 .st185row').length>0",timeout=15000)
+            await pg.wait_for_function("document.getElementById('stStatus185') && !document.getElementById('stStatus185').classList.contains('hidden')||document.querySelectorAll('#stList185 .st185card').length>0",timeout=15000)
             await ctx.set_offline(False)
             ok(not errs,'[%s] no page errors %s'%(tag,errs))
             await ctx.close()

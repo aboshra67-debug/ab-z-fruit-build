@@ -40,10 +40,12 @@
     if (!shop) { el.innerHTML = ''; return; }
     var iv = inv(), bal = coinsNow();
     if (tab === 'tools') {
+      h += '<div class="st185grid">';
       BORDER_ORDER.forEach(function (k) {
         if (shop.tools[k] == null) return;
-        h += '<div class="st185row"><img class="ic" src="assets/ui/' + ICON[k] + '" alt=""><div class="tx"><b>' + esc(T('n_' + k)) + '</b><small>' + esc(T('d_' + k)) + '</small>' + (iv[k] ? '<em>' + esc(T('owned')) + ': ' + iv[k] + '</em>' : '') + '</div><button type="button" class="buy' + (busy['tool:' + k] ? ' wait' : '') + (bal < shop.tools[k] ? ' short' : '') + '" data-item="tool:' + k + '"><img src="assets/el/coin.png" alt=""><span>' + shop.tools[k] + '</span></button></div>';
+        h += '<div class="st185card"><img class="ic" src="assets/ui/' + ICON[k] + '" alt="">' + (iv[k] ? '<em class="own">×' + iv[k] + '</em>' : '') + '<b>' + esc(T('n_' + k)) + '</b><small>' + esc(T('d_' + k)) + '</small><button type="button" class="buy' + (busy['tool:' + k] ? ' wait' : '') + (bal < shop.tools[k] ? ' short' : '') + '" data-item="tool:' + k + '"><img src="assets/el/coin.png" alt=""><span>' + shop.tools[k] + '</span></button></div>';
       });
+      h += '</div>';
     } else if (tab === 'bundles') {
       Object.keys(shop.bundles).forEach(function (k) {
         var b = shop.bundles[k], list = Object.keys(b.items).map(function (t) { return '<span><img src="assets/ui/' + ICON[t] + '" alt="">×' + b.items[t] + '</span>'; }).join('');
@@ -51,7 +53,9 @@
       });
     } else {
       h += '<p class="st185note">' + esc(T('packNote')) + '</p>';
-      shop.packs.forEach(function (p) { h += '<div class="st185row pack"><img class="ic" src="assets/el/coin.png" alt=""><div class="tx"><b>' + p.coins.toLocaleString(L() === EN ? 'en-US' : 'ar-EG') + ' ' + esc(T('coinsUnit')) + '</b><small>' + esc(T('p_' + p.id)) + '</small></div><button type="button" class="buy soon" disabled>' + esc(T('soon')) + '</button></div>'; });
+      h += '<div class="st185grid">';
+      shop.packs.forEach(function (p) { h += '<div class="st185card pack"><img class="ic" src="assets/el/coin.png" alt=""><b>' + p.coins.toLocaleString(L() === EN ? 'en-US' : 'ar-EG') + '</b><small>' + esc(T('p_' + p.id)) + '</small><button type="button" class="buy soon" disabled>' + esc(T('soon')) + '</button></div>'; });
+      h += '</div>';
     }
     el.innerHTML = h;
   }

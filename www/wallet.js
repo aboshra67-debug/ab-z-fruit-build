@@ -54,7 +54,7 @@
       else if (m.cid) onCall(m);
       else if (m.t === 'error' && (m.code === 'rate' || m.code === 'bad_device')) { busy = false; }
     };
-    ws.onclose = function () { if (mine !== ws) return; up = false; busy = false; ws = null; if (!st.mig || st.pend.length) fail(); };
+    ws.onclose = function () { if (mine !== ws) return; up = false; busy = false; ws = null; if (!st.mig || st.pend.length || st.iop.length || st.ipend.length || st.evs.length || calls.length) fail(); };
     ws.onerror = function () { };
   }
   function fail() { retry = Math.min(retry + 1, 6); later(Math.min(300000, 15000 * Math.pow(2, retry - 1))); }

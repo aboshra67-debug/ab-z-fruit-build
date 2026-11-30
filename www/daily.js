@@ -3,8 +3,8 @@
 (function () {
   'use strict';
   var $ = function (i) { return document.getElementById(i); };
-  var AR = { gifts: 'الهدايا اليومية', missions: 'المهام اليومية', day: 'يوم', claim: 'استلم الهدية', claimed: 'تم استلام هدية اليوم', next: 'الهدية الجاية بعد', loading: 'بحمّل…', offline: 'محتاج اتصال بالإنترنت', retry: 'حاول تاني', broken: 'فاتك يوم، السلسلة بدأت من اليوم الأول', coins: 'عملة', bomb: 'قنبلة', claimBtn: 'استلم', done: 'تم', levels: 'اجتز {n} مراحل', streak: 'اكسب {n} مراحل ورا بعض من غير خسارة', nohelp: 'اجتز {n} مراحل من غير مساعدات', all: 'كل المهام', allSub: 'استلم كل المهام عشان تاخد مكافأة إضافية', resets: 'بتتجدد بعد', hm: '{h}س {m}د', reward: 'تم استلام', inUp: 'اللعب بيحتسب المراحل الجديدة بس' };
-  var EN = { gifts: 'Daily Gifts', missions: 'Daily Missions', day: 'Day', claim: 'Claim reward', claimed: "Today's gift claimed", next: 'Next gift in', loading: 'Loading…', offline: 'Internet connection needed', retry: 'Try again', broken: 'You missed a day: the chain restarted at day 1', coins: 'coins', bomb: 'bomb', claimBtn: 'Claim', done: 'Done', levels: 'Beat {n} levels', streak: 'Win {n} levels in a row without losing', nohelp: 'Beat {n} levels without boosters', all: 'All missions', allSub: 'Claim every mission for an extra reward', resets: 'Resets in', hm: '{h}h {m}m', reward: 'Received', inUp: '' };
+  var AR = { gifts: 'الهدايا اليومية', missions: 'المهام اليومية', giftsShort: 'الهدايا', missionsShort: 'المهام', msHint: 'بتتحسب المراحل اللي تكسبها بعد التحديث', day: 'يوم', claim: 'استلم الهدية', claimed: 'تم استلام هدية اليوم', next: 'الهدية الجاية بعد', loading: 'بحمّل…', offline: 'محتاج اتصال بالإنترنت', retry: 'حاول تاني', broken: 'فاتك يوم، السلسلة بدأت من اليوم الأول', coins: 'عملة', bomb: 'قنبلة', claimBtn: 'استلم', done: 'تم', levels: 'اجتز {n} مراحل', streak: 'اكسب {n} مراحل ورا بعض من غير خسارة', nohelp: 'اجتز {n} مراحل من غير مساعدات', all: 'كل المهام', allSub: 'استلم كل المهام عشان تاخد مكافأة إضافية', resets: 'بتتجدد بعد', hm: '{h}س {m}د', reward: 'تم استلام', inUp: 'اللعب بيحتسب المراحل الجديدة بس' };
+  var EN = { gifts: 'Daily Gifts', missions: 'Daily Missions', giftsShort: 'Gifts', missionsShort: 'Missions', msHint: 'Levels you win from now on are counted', day: 'Day', claim: 'Claim reward', claimed: "Today's gift claimed", next: 'Next gift in', loading: 'Loading…', offline: 'Internet connection needed', retry: 'Try again', broken: 'You missed a day: the chain restarted at day 1', coins: 'coins', bomb: 'bomb', claimBtn: 'Claim', done: 'Done', levels: 'Beat {n} levels', streak: 'Win {n} levels in a row without losing', nohelp: 'Beat {n} levels without boosters', all: 'All missions', allSub: 'Claim every mission for an extra reward', resets: 'Resets in', hm: '{h}h {m}m', reward: 'Received', inUp: '' };
   var gifts = null, missions = null, busy = false, t0 = 0;
   function L() { return window.ZF && ZF.lang && ZF.lang() === 'en' ? EN : AR; }
   function T(k, v) { var s = (L()[k] != null ? L()[k] : AR[k]) || k; if (v) for (var x in v) s = s.replace('{' + x + '}', v[x]); return s; }
@@ -59,7 +59,7 @@
       h += '<div class="st185row ms186"><div class="tx"><b>' + esc(mTitle(x)) + '</b><div class="bar"><i style="width:' + Math.round(x.progress / x.target * 100) + '%"></i><em>' + x.progress + ' / ' + x.target + '</em></div></div><div class="rw"><img src="assets/el/coin.png" alt=""><b>' + x.reward + '</b></div>' + btn(x.id, x) + '</div>';
     });
     var a = missions.all; h += '<div class="st185row ms186 all"><div class="tx"><b>' + esc(T('all')) + '</b><small>' + esc(T('allSub')) + '</small></div><div class="rw"><img src="assets/el/coin.png" alt=""><b>' + a.reward + '</b></div>' + btn('all', a) + '</div>';
-    h += '<p class="st185note">' + esc(T('resets')) + ' ' + left(missions.nextIn) + '</p>';
+    h += '<p class="st185note">' + esc(T('msHint')) + ' · ' + esc(T('resets')) + ' ' + left(missions.nextIn) + '</p>';
     $('msList186').innerHTML = h;
   }
   function btn(id, x) { return '<button type="button" class="buy ms' + (x.claimed ? ' done' : (x.claimable ? '' : ' short')) + '" data-id="' + id + '"' + (x.claimable ? '' : ' disabled') + '>' + esc(x.claimed ? T('done') : T('claimBtn')) + '</button>'; }
@@ -79,7 +79,7 @@
     $('gfBack186').addEventListener('click', function () { ZF.menu(); }); $('msBack186').addEventListener('click', function () { ZF.menu(); });
     $('gfClaim186').addEventListener('click', claimGift);
     $('msList186').addEventListener('click', function (e) { var b = e.target.closest('.buy'); if (b && !b.disabled) claimMission(b.getAttribute('data-id')); });
-    $('btnGiftsT186').textContent = T('gifts'); $('btnMissionsT186').textContent = T('missions');
+    $('btnGiftsT186').textContent = T('giftsShort'); $('btnMissionsT186').textContent = T('missionsShort');
   });
   window.addEventListener('load', function () { setTimeout(refresh, 7000); setInterval(function () { if (shown('sMenu')) refresh(); }, 90000); });
   window.ZF_DAILY186 = { refresh: refresh, open: openGifts };
