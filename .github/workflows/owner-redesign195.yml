@@ -1,0 +1,21 @@
+name: P7 owner redesign verification
+on:
+  push:
+    branches: [preview/vc195-p7-owner-redesign]
+  pull_request:
+    branches: [preview/vc195-p6-independent-owner]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-save --ignore-scripts --no-package-lock jsdom@26.1.0
+      - run: node --check economy.js && node --check owner195.js && node --check owner195-ui.js
+      - run: node test/preview-login195.test.js && node test/preview-independent195.test.js
+      - run: node test/owner-redesign195.test.js

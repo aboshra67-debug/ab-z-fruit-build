@@ -29,12 +29,14 @@ let CAT = { tools: TOOLS, bundles: BUNDLES, packs: PACKS };
 try { if (process.env.CATALOG_JSON) CAT = Object.assign(CAT, JSON.parse(process.env.CATALOG_JSON)); } catch (e) { console.error('CATALOG_JSON ignored', e.message); }
 let OWNER = {};
 function setOwnerConfig(c) { OWNER = c || {}; }
-function discount() { return OWNER.offerEnd > Date.now() ? (OWNER.discount || 0) : 0; }
-function priceOf(kind,k) { const base=kind==='tool' ? (OWNER.tools?.[k] ?? CAT.tools[k]) : CAT.bundles[k].price; return Math.max(1,Math.round(base*(100-discount())/100)); }
+function discount(now=Date.now()) { return (OWNER.offerStart || 0)<=now && OWNER.offerEnd>now ? (OWNER.discount || 0) : 0; }
+function basePrice(kind,k) { return kind==='tool' ? (OWNER.tools?.[k] ?? CAT.tools[k]) : (OWNER.bundlePrices?.[k] ?? CAT.bundles[k].price); }
+function discountFor(kind,k){const targets=OWNER.offerTargets;return !targets?.length||targets.includes(kind+':'+k)?discount():0;}
+function priceOf(kind,k) { const base=basePrice(kind,k); return Math.max(1,Math.round(base*(100-discountFor(kind,k))/100)); }
 function bundleWorth(b) { let n = 0; for (const k of Object.keys(b.items)) n += (priceOf("tool", k) || 0) * b.items[k]; return n; }
 function shopView() {
   const bundles = {}; for (const k of Object.keys(CAT.bundles)) { const b = CAT.bundles[k]; bundles[k] = { items: b.items, price: priceOf("bundle", k), worth: bundleWorth(b) }; }
-  return { ads: { on: process.env.ADS_ENABLED !== '0' && OWNER.adsOn !== false, store: OWNER.adCoins ?? ADS.store, need: ADS.need }, tools: Object.fromEntries(Object.keys(CAT.tools).map(k=>[k,priceOf("tool",k)])), bundles, offer: discount() ? {title:OWNER.offerTitle,percent:discount(),end:OWNER.offerEnd}:null, packs: CAT.packs.map(p => ({ id: p.id, coins: OWNER.packCoins?.[p.id] ?? p.coins, available: false })) };
+  return { baseTools:Object.fromEntries(Object.keys(CAT.tools).map(k=>[k,basePrice('tool',k)])), baseBundles:Object.fromEntries(Object.keys(CAT.bundles).map(k=>[k,basePrice('bundle',k)])), ads: { on: process.env.ADS_ENABLED !== '0' && OWNER.adsOn !== false, store: OWNER.adCoins ?? ADS.store, need: ADS.need }, tools: Object.fromEntries(Object.keys(CAT.tools).map(k=>[k,priceOf("tool",k)])), bundles, offer: discount() ? {title:OWNER.offerTitle,percent:discount(),end:OWNER.offerEnd,start:OWNER.offerStart||0,targets:OWNER.offerTargets||[]}:null, packs: CAT.packs.map(p => ({ id: p.id, coins: OWNER.packCoins?.[p.id] ?? p.coins, available: false })) };
 }
 
 function create(wallets, dataDir, save, storage = null) {
