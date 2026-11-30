@@ -22,4 +22,14 @@ function bind(wallets,id,identity){
  if(Object.entries(wallets).some(([k,v])=>k!==id&&v.identity?.sub===identity.sub))throw Error('account_on_other_device');
  const session=crypto.randomBytes(32).toString('hex');w.identity=identity;w.authHash=sessionHash(session);w.lastSeen=Date.now();return session;
 }
-module.exports={verify,bind,match};
+// Explicit recovery only: reuse the canonical wallet ID, never move or merge balances.
+function recover(wallets,identity){
+ const matches=Object.entries(wallets).filter(([,w])=>w.identity?.sub===identity.sub);
+ if(matches.length!==1)throw Error(matches.length?'ambiguous_account':'account_not_found');
+ const [walletId,w]=matches[0];
+ if(w.blocked)throw Error('blocked');
+ const session=crypto.randomBytes(32).toString('hex');
+ w.authHash=sessionHash(session);w.lastSeen=Date.now();
+ return {walletId,session};
+}
+module.exports={verify,bind,match,recover};
