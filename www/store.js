@@ -21,7 +21,7 @@
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function uid() { var a = new Uint8Array(9); try { crypto.getRandomValues(a); } catch (e) { for (var i = 0; i < 9; i++) a[i] = Math.floor(Math.random() * 256); } return 'b' + Array.prototype.map.call(a, function (b) { return ('0' + b.toString(16)).slice(-2); }).join(''); }
   function coinsNow() { return window.ZF && ZF.save ? ZF.save.coins : 0; }
-  function inv() { return window.ZFWallet ? ZFWallet.inv() : {}; }
+  function inv() { var o = {}; if (!window.ZFWallet) return o; ['hand', 'blast', 'swap', 'cut', 'magnet', 'freeze', 'shuffle'].forEach(function (k) { var n = ZFWallet.count(k) + (k === 'cut' && ZF.save.def149 ? ZF.save.def149.cut || 0 : 0); if (n) o[k] = n; }); return o; }
   function status(msg, retry) { var el = $('stStatus185'); if (!msg) { el.classList.add('hidden'); return; } el.classList.remove('hidden'); el.innerHTML = '<span>' + esc(msg) + '</span>' + (retry ? '<button type="button" id="stRetry185">' + esc(T('retry')) + '</button>' : ''); var b = $('stRetry185'); if (b) b.addEventListener('click', load); }
   function toast(msg) { var t = $('toast'); if (window.ZF && ZF.toast) return ZF.toast(msg); if (t) { t.textContent = msg; t.classList.remove('hidden'); setTimeout(function () { t.classList.add('hidden'); }, 1500); } }
 

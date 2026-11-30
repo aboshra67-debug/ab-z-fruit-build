@@ -21,7 +21,7 @@
     </div>
     <div id="hint" class="hidden"></div><div id="challenge155" class="hidden"><span id="mode155"></span><b id="timer155"></b><span id="score155"></span></div>
 <div id="def149_bar" aria-label="Defense tools"><button type="button" class="def149" id="def149_cut"><img class="def150_art" src="assets/ui/def150_cut.png" alt=""/><span id="def149_l_cut">المقص</span><b id="def149_n_cut">3</b></button><button type="button" class="def149" id="def149_shield"><img class="def150_art" src="assets/ui/def150_shield.png" alt=""/><span id="def149_l_shield">الدرع</span><b id="def149_n_shield">3</b></button><button type="button" class="def149" id="def149_spray"><img class="def150_art" src="assets/ui/def150_spray.png" alt=""/><span id="def149_l_spray">المبيد</span><b id="def149_n_spray">3</b></button><button type="button" class="def149" id="def149_fan"><img class="def150_art" src="assets/ui/def150_fan.png" alt=""/><span id="def149_l_fan">المروحة</span><b id="def149_n_fan">3</b></button><button type="button" class="def149" id="def149_anchor"><img class="def150_art" src="assets/ui/def150_anchor.png" alt=""/><span id="def149_l_anchor">المرساة</span><b id="def149_n_anchor">3</b></button><button id="def149_shop" type="button">متجر</button></div><div id="def149_panel" class="hidden"><div id="def149_wallet"></div><button type="button" id="buy149_cut">المقص</button><button type="button" id="buy149_shield">الدرع</button><button type="button" id="buy149_spray">المبيد</button><button type="button" id="buy149_fan">المروحة</button><button type="button" id="buy149_anchor">المرساة</button><button type="button" id="def149_close">إغلاق</button></div>
-    <div id="hudBottom"><button class="help133" id="pu_hand" aria-label="hand"><img class="tool163" src="assets/ui/tool163_hand.svg" alt=""><small>مجاني</small></button><button class="help133" id="pu_swap" aria-label="swap"><img class="tool163" src="assets/ui/tool163_swap.svg" alt=""><small>مجاني</small></button><button class="help133" id="pu_freeze" aria-label="freeze"><img class="tool163" src="assets/ui/tool163_freeze.svg" alt=""><small>مجاني</small></button><button class="help133" id="pu_blast" aria-label="blast"><img class="tool163" src="assets/ui/tool163_blast.svg" alt=""><small>مجاني</small></button>
+    <div id="hudBottom"><button class="help133" id="pu_hand" aria-label="hand"><img class="tool163" src="assets/ui/tool163_hand.svg" alt=""><small>مجاني</small></button><button class="help133" id="pu_swap" aria-label="swap"><img class="tool163" src="assets/ui/tool163_swap.svg" alt=""><small>مجاني</small></button><button class="help133" id="pu_freeze" aria-label="freeze"><img class="tool163" src="assets/ui/tool163_freeze.svg" alt=""><small>مجاني</small></button><button class="help133" id="pu_blast" aria-label="blast"><img class="tool163" src="assets/ui/tool163_blast.svg" alt=""><small>مجاني</small></button><button class="help133" id="pu_magnet" aria-label="magnet"><img class="tool163" src="assets/ui/tool185_magnet.svg" alt=""><small>مغناطيس</small></button>
       <div class="pu" id="puTrash"><img class="tool163" src="assets/ui/tool163_trash.svg" alt=""><span class="cost"><img src="assets/el/coin.png" alt=""><i>مجاني</i></span></div>
       <div class="pu" id="puPlus"><img class="tool163" src="assets/ui/tool163_plus.svg" alt=""><span class="cost"><img src="assets/el/coin.png" alt=""><i>مجاني</i></span></div>
       <div class="pu" id="puShuffle"><img class="tool163" src="assets/ui/tool163_shuffle.svg" alt=""><span class="cost"><img src="assets/el/coin.png" alt=""><i>مجاني</i></span></div>
@@ -51,6 +51,7 @@
         <button class="big orange" id="btnLevels" data-t="levels">المراحل</button>
         <button class="big purple" id="btnModes" data-t="modes155">تحديات اللعب</button>
       </div>
+      <div class="row2"><button class="big gold186" id="btnGifts186" type="button">🎁 <span id="btnGiftsT186">الهدايا</span><i class="dot186 hidden" id="dotGifts186"></i></button><button class="big gold186" id="btnMissions186" type="button">🎯 <span id="btnMissionsT186">المهام</span><i class="dot186 hidden" id="dotMissions186"></i></button></div>
       <button class="big blue" id="btnStore185" type="button">🛒 <span id="btnStoreT185">المتجر</span></button>
     </div>
     <div class="menuIcons">
@@ -63,6 +64,21 @@
 
   <div class="screen hidden" id="sModes155"><div class="topbar"><button class="ib" id="modesBack155"><img src="assets/ui/back.png" alt=""></button><h2 data-t="modes155">تحديات اللعب</h2><span class="sp"></span></div><div class="modes155"><button class="big green" id="classic155" data-t="classic155">اللعب الكلاسيكي</button><button class="big orange hidden" id="timed155" data-t="timed155">تحدي الوقت</button><button class="big blue hidden" id="speed155" data-t="speed155">تحدي السرعة · 60 ثانية</button><button class="big purple hidden" id="action155" data-t="action155">تحدي الأكشن</button><button class="big blue" id="online172" data-t="online155">تحدي أونلاين</button><p id="records155" class="hidden"></p></div></div>
   <div class="popup hidden" id="pChallenge155"><div class="card"><h2 id="challengeTitle155"></h2><p id="challengeResult155"></p><p id="challengeBest155"></p><button class="big green" id="challengeRetry155" data-t="replay">إعادة</button><button class="big blue" id="challengeHome155" data-t="home">الرئيسية</button></div></div>
+  <!-- VC186 daily gifts and missions -->
+  <div class="screen hidden" id="sGifts186">
+    <div class="topbar"><button class="ib" id="gfBack186"><img src="assets/ui/back.png" alt=""></button><h2 id="gfTitle186">الهدايا اليومية</h2><span class="sp"></span></div>
+    <div class="st185coin pill"><img src="assets/el/coin.png" alt=""><b id="gfCoins186">0</b></div>
+    <div class="st185status hidden" id="gfStatus186"></div>
+    <div class="gf186grid" id="gfGrid186"></div>
+    <p class="gf186next" id="gfNext186"></p>
+    <button class="big green gf186claim" id="gfClaim186" type="button"></button>
+  </div>
+  <div class="screen hidden" id="sMissions186">
+    <div class="topbar"><button class="ib" id="msBack186"><img src="assets/ui/back.png" alt=""></button><h2 id="msTitle186">المهام اليومية</h2><span class="sp"></span></div>
+    <div class="st185coin pill"><img src="assets/el/coin.png" alt=""><b id="msCoins186">0</b></div>
+    <div class="st185status hidden" id="msStatus186"></div>
+    <div class="st185list" id="msList186"></div>
+  </div>
   <!-- VC185 store -->
   <div class="screen hidden" id="sStore185">
     <div class="topbar"><button class="ib" id="stBack185"><img src="assets/ui/back.png" alt=""></button><h2 id="stTitle185">المتجر</h2><span class="sp"></span></div>
@@ -127,6 +143,7 @@
   <div id="on172stand" class="hidden"><div id="on172pot"></div><div id="on172rows"></div><button id="on172exit" type="button" aria-label="exit">✕</button></div>
   <div id="on172wait" class="hidden"></div>
   <div class="popup hidden" id="pOnline172"><div class="card"><h2 id="onResultTitle172">الترتيب النهائي</h2><div id="onResultList172"></div><p id="onResultCoins172"></p><button class="big green" id="onResultOk172">تمام</button></div></div>
+  <div class="popup hidden" id="pNeed185"><div class="card"><img id="needIc185" class="needIc185" alt=""><h2 id="needT185"></h2><p id="needD185"></p><button class="big green" id="needBuy185"></button><button class="big orange" id="needNo185"></button></div></div>
   <div class="popup hidden" id="pOnConfirm183"><div class="card"><h2 id="onConfT183"></h2><div id="onConfBody183"></div><button class="big green" id="onConfYes183">ادخل</button><button class="big orange" id="onConfNo183">رجوع</button></div></div>
   <div class="popup hidden" id="pOnLeave172"><div class="card"><p id="onLeaveTxt172"></p><button class="big orange" id="onLeaveYes172">اخرج</button><button class="big green" id="onLeaveNo172">كمّل</button></div></div>
 
@@ -203,6 +220,7 @@
 <script src="game.js"></script>
 <script src="wallet.js"></script>
 <script src="store.js"></script>
+<script src="daily.js"></script>
 <script src="online.js"></script>
 </body>
 </html>

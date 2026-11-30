@@ -641,10 +641,31 @@
   /* ---------------- power-ups ---------------- */
   var COST = { trash: 25, plus: 30, shuffle: 20, hand:15, swap:20, freeze:25, blast:35 };
   function eligible133(e){return !e.bomb&&!e.plate&&!e.caged&&!e.ice&&!e.stung&&!e.taken&&!e.beeReserved&&!e.pendingDrop&&visibleFruit(G,e);}
-  function spend133(k){if(G.online172&&!G.paidOnline172&&window.ZF_ONLINE172&&window.ZF_ONLINE172.price(k)>0)return false;G.powerUsed++;SFX.power();return true;}
+  /* VC186: in normal levels a booster comes out of the account inventory; the first use of each one is free */
+  var PRICE185={hand:25,blast:50,swap:50,freeze:100,shuffle:150,magnet:100,cut:50},NAME185={hand:['نقل فاكهة','Move Fruit'],blast:['قنبلة','Bomb'],swap:['تبديل','Swap'],freeze:['تجميد العوائق','Freeze'],shuffle:['إعادة ترتيب','Shuffle'],magnet:['مغناطيس','Magnet']},ICON185={hand:'tool163_hand.svg',blast:'tool163_blast.svg',swap:'tool163_swap.svg',freeze:'tool163_freeze.svg',shuffle:'tool163_shuffle.svg',magnet:'tool185_magnet.svg'},need185=null;
+  function inv185On(){return !!(window.ZFWallet&&G&&G.variant155==='classic'&&!G.online172&&!G.demo);}
+  function can185(k){return ZFWallet.count(k)>0||ZFWallet.introLeft(k);}
+  function take185(k){if(ZFWallet.useTool(k))return true;if(ZFWallet.introFree(k))return true;askNeed185(k);return false;}
+  function askNeed185(k){if(!G||G.state!=='play'||!PRICE185[k])return;need185={k:k,was:G.state};G.state='paused';var ar=save.lang==='ar',nm=NAME185[k][ar?0:1];
+    $('needIc185').src='assets/ui/'+ICON185[k];$('needT185').textContent=nm;$('needD185').textContent=ar?'الأداة خلصت. اشتري واحدة بالعملات؟':'Out of stock. Buy one with coins?';
+    $('needBuy185').textContent=(ar?'اشتري · ':'Buy · ')+PRICE185[k];$('needBuy185').classList.toggle('short185',save.coins<PRICE185[k]);$('needNo185').textContent=ar?'إلغاء':'Cancel';$('pNeed185').classList.remove('hidden');}
+  function closeNeed185(){$('pNeed185').classList.add('hidden');if(need185&&G&&G.state==='paused')G.state=need185.was;need185=null;}
+  function refreshTools185(){if(!window.ZFWallet)return;var on=inv185On(),ar=save.lang==='ar';['hand','swap','freeze','blast','magnet'].forEach(function(k){var b=$('pu_'+k);if(!b)return;var sm=b.querySelector('small');if(!sm)return;if(!on){if(k==='magnet')sm.textContent=ar?'مغناطيس':'Magnet';return;}var n=ZFWallet.count(k);sm.textContent=n>0?'×'+n:(ZFWallet.introLeft(k)?(ar?'مجاني':'Free'):'0');b.classList.toggle('empty185',n<1&&!ZFWallet.introLeft(k));});
+    var sh=document.querySelector('#puShuffle .cost i');if(sh&&on){var n2=ZFWallet.count('shuffle');sh.textContent=n2>0?'×'+n2:(ZFWallet.introLeft('shuffle')?(ar?'مجاني':'Free'):'0');}}
+  function magnet185(){if(!G||G.state!=='play')return;if(inv185On()&&!can185('magnet')){askNeed185('magnet');return;}
+    var top=channelFruits()[0];if(!top){toast(save.lang==='ar'?'مفيش فاكهة في المجرى':'Nothing in the channel');return;}
+    var twins=G.hang.filter(function(f){return f!==top&&!f.bomb&&!f.plate&&!f.taken&&!f.beeReserved&&!f.caged&&!f.ice&&!f.stung&&!f.monkeyHeld&&!f.birdHeld&&!f.hazard144&&f.kind===top.kind&&visibleFruit(G,f);}).sort(function(a,b){return Math.hypot(a.x-top.body.position.x,a.y-top.body.position.y)-Math.hypot(b.x-top.body.position.x,b.y-top.body.position.y);});
+    var twin=null;for(var i=0;i<twins.length&&!twin;i++)if(releaseFruit(twins[i]))twin=twins[i];
+    if(!twin){toast(save.lang==='ar'?'مفيش فاكهة مطابقة متاحة':'No matching fruit available');return;}
+    if(inv185On()&&!take185('magnet')){/* cannot happen: availability was checked first */}
+    G.powerUsed++;SFX.power();G.magnet185={e:twin,to:top,t:0};addFx('ring',twin.x,twin.y,G.r*3,.4);}
+  function magnetStep185(dt){var m=G.magnet185;m.t+=dt;if(m.t>2.6||!G.dyn.includes(m.to)){G.magnet185=null;return;}if(!G.dyn.includes(m.e)||!m.e.body)return;
+    var a=m.e.body,b=m.to.body,dx=b.position.x-a.position.x,dy=b.position.y-a.position.y,d=Math.hypot(dx,dy);if(d<G.r*2.05)return;var vx=a.velocity.x+dx/d*.9,vy=a.velocity.y+dy/d*.45,sp=Math.hypot(vx,vy);if(sp>13){vx*=13/sp;vy*=13/sp;}Body.setVelocity(a,{x:vx,y:vy});}
+  function spend133(k){if(G.online172&&!G.paidOnline172&&window.ZF_ONLINE172&&window.ZF_ONLINE172.price(k)>0)return false;if(inv185On()&&!take185(k))return false;G.powerUsed++;SFX.power();return true;}
   function paidSpend133(k){if(save.free133>0){save.free133--;G.powerUsed++;persist();SFX.power();return true;}if(save.coins<COST[k]){toast(t('noCoins'));return false;}save.coins-=COST[k];G.powerUsed++;persist();updateCoins();SFX.power();return true;}
   function safeSlot133(x,y,ignore){var r=G.r,gap=r*BODY_K*2+.6;return x>r*1.2&&x<W-r*1.2&&y>G.topY+r*1.5&&y<Math.min(G.slopeTopY,G.slopeRightY)-r*1.5&&!G.hang.some(e=>e!==ignore&&Math.hypot(e.x-x,e.y-y)<gap)&&!G.dyn.some(e=>e!==ignore&&Math.hypot(e.body.position.x-x,e.body.position.y-y)<gap)&&!G.obst.some(o=>Math.hypot(o.x-x,o.y-y)<o.size*.8+r);}
   function arm133(k){if(!G||G.state!=='play')return;
+    if(inv185On()&&G.help133!==k&&!can185(k)){askNeed185(k);return;}
     if(G.online172&&!G.paidOnline172&&window.ZF_ONLINE172&&(k==='freeze'||k==='blast')){ // VC174: paid from the room wallet, the server confirms first
       if(k==='freeze'&&G.freezeUntil>G.time)return; if(k==='blast'&&!channelFruits().length){toast(save.lang==='ar'?'مفيش فاكهة في المجرى':'Nothing in the channel');return;}
       return window.ZF_ONLINE172.useTool(k,function(){if(!G||G.state!=='play')return;G.paidOnline172=true;try{arm133(k);}finally{G.paidOnline172=false;}});
@@ -837,12 +858,14 @@
   function positionRails154(){if(!G||G.demo)return;var size=dockCell161(),base=8;[['hudBottom',base],['def149_bar',base+size+8]].forEach(function(row){var el=$(row[0]);if(el.style.setProperty)el.style.setProperty('--rail-cell',size+'px');else el.style.railCell=size+'px';el.style.bottom=row[1]+'px';});hintAnchor164();}
   function hintAnchor164(){var hb=$('hint'),db=$('def149_bar');if(!hb||!hb.style||!db)return;var size=dockCell161(),two=!db.classList.contains('hidden');hb.style.top='auto';hb.style.bottom=(8+size*(two?2:1)+(two?8:0)+4)+'px';}
 
-  function refreshDefense149(force){var keys=Object.keys(DEF149),sig=save.lang+'|'+save.coins+'|'+keys.map(k=>save.def149[k]+':'+Number(activeDefense149(k))+':'+Number(relevantDefense154(k))).join('|');if(!force&&sig===defenseSignature149)return;defenseSignature149=sig;
-    keys.forEach(k=>{var b=$('def149_'+k),a=activeDefense149(k),n=save.def149[k],d=DEF149[k];b.classList.toggle('hidden',!relevantDefense154(k));$('buy149_'+k).classList.toggle('hidden',!relevantDefense154(k));b.classList.toggle('ready149',a);b.classList.toggle('empty149',n===0);b.setAttribute('aria-label',d[save.lang]+': '+n);b.setAttribute('aria-disabled',String(!a||!n));$('def149_n_'+k).textContent=n;$('def149_l_'+k).textContent=d[save.lang];$('buy149_'+k).textContent=d[save.lang]+' +1 · '+d.cost;});
+  function defStock149(k){return k==='cut'&&window.ZFWallet?save.def149.cut+ZFWallet.count('cut'):save.def149[k];}
+  function defTake149(k){if(k==='cut'&&window.ZFWallet&&!(save.def149.cut>0)){ZFWallet.useTool('cut');return;}save.def149[k]--;}
+  function refreshDefense149(force){var keys=Object.keys(DEF149),sig=save.lang+'|'+save.coins+'|'+keys.map(k=>defStock149(k)+':'+Number(activeDefense149(k))+':'+Number(relevantDefense154(k))).join('|');if(!force&&sig===defenseSignature149)return;defenseSignature149=sig;
+    keys.forEach(k=>{var b=$('def149_'+k),a=activeDefense149(k),n=defStock149(k),d=DEF149[k];b.classList.toggle('hidden',!relevantDefense154(k));$('buy149_'+k).classList.toggle('hidden',!relevantDefense154(k));b.classList.toggle('ready149',a);b.classList.toggle('empty149',n===0);b.setAttribute('aria-label',d[save.lang]+': '+n);b.setAttribute('aria-disabled',String(!a||!n));$('def149_n_'+k).textContent=n;$('def149_l_'+k).textContent=d[save.lang];$('buy149_'+k).textContent=d[save.lang]+' +1 · '+d.cost;});
     var any=keys.some(relevantDefense154);$('def149_bar').classList.toggle('hidden',!any);$('hudBottom').classList.toggle('split155',!any);if(!any)$('def149_panel').classList.add('hidden');$('def149_shop').textContent=save.lang==='ar'?'متجر':'Shop';$('def149_wallet').textContent=(save.lang==='ar'?'رصيدك: ':'Balance: ')+save.coins;$('def149_close').textContent=save.lang==='ar'?'إغلاق':'Close';
   }
   function buyDefense149(k){var d=DEF149[k];if(!d||!G||G.state!=='play'||G.demo)return false;if(save.coins<d.cost){toast(t('noCoins'));return false;}save.coins-=d.cost;save.def149[k]++;persist();updateCoins();refreshDefense149(true);SFX.power();return true;}
-  function useDefense149(k){if(!DEF149[k]||!activeDefense149(k)){toast(save.lang==='ar'?'لا يوجد هجوم مناسب الآن':'No matching attack');return false;}if(!save.def149[k]){toast(save.lang==='ar'?'الأداة نفدت، افتح المتجر':'Out of stock — open shop');return false;}
+  function useDefense149(k){if(!DEF149[k]||!activeDefense149(k)){toast(save.lang==='ar'?'لا يوجد هجوم مناسب الآن':'No matching attack');return false;}if(!defStock149(k)){toast(save.lang==='ar'?'الأداة نفدت، افتح المتجر':'Out of stock — open shop');return false;}
     var scene150=defenseScene150(k);
     if(k==='cut'){if(G.web147||G.hazard144&&G.hazard144.kind==='spider'){if(!cutWeb147())return false;}else{var m=G.monkey134;m.scared=true;monkeyExit142(m);m.ropeCut149=true;}}
     else if(k==='shield'){var b=G.bird;if(b.state==='carry')dropCarry(b);else{if(b.target)b.target.taken=false;b.state='leave';G.birdDone++;}addFx('ring',b.x,b.y,G.r*3,.45);}
@@ -854,7 +877,7 @@
     else if(k==='fan'){G.wind134=G.time;G.windMoved139=0;}
     else if(k==='anchor'){finishHazard144(G.hazard144,false);}
     G.defFx150=scene150;
-    save.def149[k]--;G.powerUsed++;persist();refreshDefense149(true);SFX.power();vib(15);return true;
+    defTake149(k);G.powerUsed++;persist();refreshDefense149(true);SFX.power();vib(15);return true;
   }
   // VC151: staged, screen-space defense cinematics. Gameplay is resolved immediately;
   // snapshots animate only visuals, so no locks, extra charges or delayed callbacks survive a restart.
@@ -952,6 +975,7 @@
       if (kind === 'plus' && G.extra >= 3) { toast(save.lang === 'ar' ? 'وصلت للحد الأقصى' : 'Maximum reached'); return; }
       return window.ZF_ONLINE172.useTool(kind, function () { if (!G || G.state !== 'play') return; G.powerUsed++; run(); });
     }
+    if (kind === 'shuffle' && inv185On()) { if (!can185('shuffle')) { askNeed185('shuffle'); return; } take185('shuffle'); G.powerUsed++; run(); return; }
     if (true) { G.powerUsed++; run(); return; }
     if (save.coins >= COST[kind]) { save.coins -= COST[kind]; persist(); updateCoins(); G.powerUsed++; run(); }
     else { showAd(function () { G.powerUsed++; run(); }); }
@@ -1012,6 +1036,7 @@
     updateFx(dt);
     if (G.demo) return;
     if (G.state !== 'play') return;
+    if (G.magnet185) magnetStep185(dt);
     G.time += dt;
     if(G.limit155 && G.time>=G.limit155){G.time=G.limit155;refreshMode155();return finishChallenge155(G.variant155==='speed','time');}
     refreshMode155();adaptive155();if(G.online172&&window.ZF_ONLINE172)window.ZF_ONLINE172.tick(G);
@@ -1216,7 +1241,7 @@
     var finished = G;
     if (win) {
       if(save.assist155[String(G.n)])save.assist155[String(G.n)].fails=0;
-      SFX.win(); vib(40);
+      SFX.win(); vib(40); if(window.ZFWallet&&!G.demo&&G.variant155==='classic'&&!G.online172)ZFWallet.levelEnd(true,G.powerUsed>0);
       for(var v=0;v<56;v++)G.parts.push({x:W*.5+(rnd()-.5)*W*.5,y:G.mouthY-G.r*4,vx:(rnd()-.5)*620,vy:-180-rnd()*530,t:0,life:.8+rnd()*.7,c:['#ffe05d','#ff8c40','#80de5b','#f66b87','#fff5b9'][v%5],s:3+rnd()*5});
       var stars = (G.powerUsed === 0 ? (G.maxStack < G.cfg.cap ? 3 : 2) : 1);
       var coins = 10 + stars * 5;
@@ -1232,7 +1257,7 @@
       }, 700);
     } else {
       var a155=assistState155(G.n);if(!G.lossCounted155){a155.fails++;G.lossCounted155=true;}if(a155.fails>=5&&!a155.granted){var ks=G.cfg.defense152;var gift=ks.length?ks[0]:null;if(gift)save.def149[gift]++;a155.granted=true;}persist();
-      SFX.lose(); vib(120);
+      SFX.lose(); vib(120); if(window.ZFWallet&&!G.demo&&G.variant155==='classic'&&!G.online172&&!G.lossEv186){G.lossEv186=true;ZFWallet.levelEnd(false,false);}
       setTimeout(function () { if (G !== finished || G.state !== 'lost') return; $('loseLvl').textContent = G.n; $('loseRemaining').textContent = G.remaining; $('pLose').classList.remove('hidden'); }, 500);
     }
   }
@@ -1563,7 +1588,7 @@
   }
 
   /* ---------------- UI wiring ---------------- */
-  function show(id) { ['sSplash', 'sMenu', 'sLevels','sModes155','sOnline172','sStore185'].forEach(function (s) { $(s).classList.toggle('hidden', s !== id); }); screen = id; $('hud').classList.add('hidden'); }
+  function show(id) { ['sSplash', 'sMenu', 'sLevels','sModes155','sOnline172','sStore185','sGifts186','sMissions186'].forEach(function (s) { $(s).classList.toggle('hidden', s !== id); }); screen = id; $('hud').classList.add('hidden'); }
   function updateCoins() { $('coinsTxt').textContent = save.coins; $('menuCoins').textContent = save.coins; if (window.ZFWallet) ZFWallet.changed(save.coins); }
   function totalStars() { var s = 0; for (var k in save.stars) s += save.stars[k]; return s; }
   function updateCounter() { var c = G ? Math.max(0, G.remaining) : 0; if ($('cntTxt').textContent != c) $('cntTxt').textContent = c; }
@@ -1591,8 +1616,8 @@
     if(typeof variant==='string')mode155=variant;
     hideAllPopups(); mode = 'play'; n = Math.max(1, Math.min(LV.MAX_LEVEL, n | 0));
     G = buildLevel(n, false); G.state = 'play';if(G.variant155==='classic'&&G.assist155>=5&&!G.cfg.defense152.length){extendChannel(1);G.powerUsed++;}positionRails154();$('def149_panel').classList.add('hidden');showCut147();
-    show(null); ['sSplash', 'sMenu', 'sLevels','sModes155','sOnline172','sStore185'].forEach(function (s) { $(s).classList.add('hidden'); });
-    $('hud').classList.remove('hidden'); $('lvlTxt').textContent = n; updateCoins(); updateCounter();refreshMode155();
+    show(null); ['sSplash', 'sMenu', 'sLevels','sModes155','sOnline172','sStore185','sGifts186','sMissions186'].forEach(function (s) { $(s).classList.add('hidden'); });
+    $('hud').classList.remove('hidden'); $('lvlTxt').textContent = n; updateCoins(); updateCounter();refreshMode155();refreshTools185();
     $('cntIcon').src = 'assets/fruits/' + FR[(n * 3) % Math.min(FR.length, 8)].n + '.png';
     var h = $('hint'); h.classList.add('hidden');
     if (n === 1) showHint('hint1', 6000); else if (n === 2) showHint('hint2', 6000);
@@ -1606,7 +1631,7 @@
     actionHintsSeen[key]=true;showHint(key,1200);
   }
   function showHint(key, ms) { var h = $('hint'); hintAnchor164(); h.textContent = t(key); h.classList.remove('hidden'); clearTimeout(hintT); hintT = setTimeout(function () { h.classList.add('hidden'); }, ms || 3500); }
-  function hideAllPopups() { ['pPause', 'pWin', 'pLose', 'pSettings', 'pAd','pChallenge155'].forEach(function (p) { $(p).classList.add('hidden'); }); }
+  function hideAllPopups() { ['pPause', 'pWin', 'pLose', 'pSettings', 'pAd','pChallenge155','pNeed185'].forEach(function (p) { $(p).classList.add('hidden'); }); }
 
   var TEST_ALL_LEVELS = true; // VC125 internal testing only; never modifies saved unlocks
   function buildLevelGrid() {
@@ -1652,7 +1677,9 @@
     Object.keys(DEF149).forEach(k=>{bind('def149_'+k,()=>useDefense149(k));bind('buy149_'+k,()=>buyDefense149(k));});
     bind('def149_shop',()=>{$('def149_panel').classList.toggle('hidden');refreshDefense149(true);});bind('def149_close',()=>$('def149_panel').classList.add('hidden'));
     // Public manual action trigger removed; internal QA API retained.
-    ['hand','swap','freeze','blast'].forEach(k=>bind('pu_'+k,()=>arm133(k)));
+    ['hand','swap','freeze','blast'].forEach(k=>bind('pu_'+k,()=>arm133(k)));bind('pu_magnet',magnet185);
+    bind('needNo185',closeNeed185);    bind('needBuy185',function(){var k=need185&&need185.k;if(!k)return;if(save.coins<PRICE185[k]){toast(t('noCoins'));return;}ZFWallet.call({t:'buy',item:'tool:'+k,txid:'g'+Date.now().toString(36)+Math.random().toString(36).slice(2,9)},function(m){if(m.t==='bought'){toast(save.lang==='ar'?'تم الشراء، اضغط الأداة':'Bought, tap the booster');closeNeed185();refreshTools185();}else if(m.code==='no_coins')toast(t('noCoins'));else toast(save.lang==='ar'?'محتاج اتصال بالإنترنت':'Internet needed');});});
+
     cv.addEventListener('pointermove',function(ev){if(G&&G.help133==='hand'&&G.selected133)G.drag134=toLogical(ev);});cv.addEventListener('pointercancel',function(){if(G){G.selected133=null;G.drag134=null;}});cv.addEventListener('pointerup',function(ev){if(G&&G.help133==='hand'&&G.selected133){var p=toLogical(ev);if(p.y<G.mouthY)hand133(G.selected133,p.x,p.y);G.selected133=null;G.drag134=null;}});
     bind('puTrash', function () { payFor('trash', doTrash); }); bind('puPlus', function () { payFor('plus', doPlus); }); bind('puShuffle', function () { payFor('shuffle', doShuffle); });
 
@@ -1688,11 +1715,13 @@
       if (!$('pAd').classList.contains('hidden')) return 'ok';
       var ps = ['pSettings', 'pPause', 'pWin', 'pLose','pChallenge155']; for (var i = 0; i < ps.length; i++) if (!$(ps[i]).classList.contains('hidden')) { if (ps[i] === 'pSettings') $('pSettings').classList.add('hidden'); else if (ps[i] === 'pPause') { $('pPause').classList.add('hidden'); if (G) G.state = 'play'; } else showMenu(); return 'ok'; }
       if (screen === 'sOnline172' && window.ZF_ONLINE172) return window.ZF_ONLINE172.back();
-      if (screen === 'sLevels'||screen==='sModes155'||screen==='sStore185') { showMenu(); return 'ok'; }
+      if (screen === 'sLevels'||screen==='sModes155'||screen==='sStore185'||screen==='sGifts186'||screen==='sMissions186') { showMenu(); return 'ok'; }
       if (mode === 'play' && G && G.online172) { if (window.ZF_ONLINE172) window.ZF_ONLINE172.askLeave(); return 'ok'; }
       if (mode === 'play') { if (G && G.state === 'play') { G.state = 'paused'; $('pPause').classList.remove('hidden'); } return 'ok'; }
       return 'exit';
     },
+    onInv185: function () { refreshTools185(); refreshDefense149(true); },
+    magnet185: magnet185, tools185: function () { return { can: can185, take: take185, on: inv185On, need: function () { return need185; } }; },
     // VC184: wallet sync access (balance, local tools and progress for the account backup)
     wallet184: { get: function () { return save.coins; }, set: function (v) { save.coins = v; persist(); updateCoins(); }, inv: function () { return { def149: save.def149, free133: save.free133 || 0 }; }, progress: function () { return { unlocked: save.unlocked, stars: save.stars }; } },
     // test helpers
