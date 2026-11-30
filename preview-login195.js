@@ -4,7 +4,7 @@ const {promisify}=require('node:util');
 const scrypt=promisify(crypto.scrypt);
 const PS='https://ab-ps-prod-production.up.railway.app';
 const COOKIE='__Host-zfowner';
-function create({fetcher=fetch,now=Date.now}={}){
+function create({fetcher=fetch,now=Date.now,origin='https://zfruit-owner-preview-production.up.railway.app'}={}){
  const sessions=new Map(),tries=new Map(),ttl=15*60*1000;
  let global={n:0,end:0};
  const localUser=process.env.ZF_ADMIN_USERNAME, verifier=process.env.ZF_ADMIN_VERIFIER;
@@ -18,7 +18,7 @@ function create({fetcher=fetch,now=Date.now}={}){
  function respond(res,status,data,extra={}){res.writeHead(status,{'content-type':'application/json; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff',...extra});res.end(JSON.stringify(data));}
  const cookie=(id,max)=>COOKIE+'='+id+'; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age='+max;
  function session(req){const m=String(req.headers.cookie||'').match(/(?:^|;\s*)__Host-zfowner=([a-f0-9]{64})(?:;|$)/);if(!m)return null;const s=sessions.get(m[1]);if(!s||s.end<=now()){sessions.delete(m[1]);return null;}return {id:m[1],s};}
- function originOK(req){return req.headers.origin==='https://zfruit-owner-preview-production.up.railway.app'&&req.headers['sec-fetch-site']!=='cross-site';}
+ function originOK(req){return req.headers.origin===origin&&req.headers['sec-fetch-site']!=='cross-site';}
  async function body(req){if(!String(req.headers['content-type']||'').startsWith('application/json'))throw Error('content_type');let n=0;const chunks=[];for await(const c of req){n+=c.length;if(n>2048)throw Error('body_size');chunks.push(c);}return JSON.parse(Buffer.concat(chunks).toString('utf8'));}
  function allowed(user){const t=now();if(global.end<=t)global={n:0,end:t+600000};for(const [k,v] of tries)if(v.end<=t)tries.delete(k);const a=tries.get(user)||{n:0,end:t+600000};if(a.n>=5||global.n>=30)return false;a.n++;global.n++;tries.set(user,a);return true;}
  async function handle(req,res,next){
