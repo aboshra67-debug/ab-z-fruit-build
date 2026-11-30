@@ -1,0 +1,41 @@
+'use strict';
+/* Experimental single-writer PostgreSQL storage. No JSON wallet fallback in PG mode.
+ * The game remains synchronous in memory; changes are queued, committed together,
+ * then acknowledged. A failed write is fatal rather than letting state diverge.
+ * The session lock prevents two PG runtimes from owning the imported wallet data.
+ */
+const crypto=require('node:crypto');
+const clone=v=>JSON.parse(JSON.stringify(v));
+const must=(c,m)=>{if(!c)throw Error(m);};
+const DEFAULT_OWNER=()=>({config:{},audit:[],interest:{}});
+const SCHEMA=`CREATE TABLE IF NOT EXISTS zfruit_vc195.event_ledger (
+ seq bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, wallet_id text NOT NULL REFERENCES zfruit_vc195.wallets(id), payload jsonb NOT NULL, created_at timestamptz NOT NULL DEFAULT now());
+CREATE TABLE IF NOT EXISTS zfruit_vc195.event_keys (
+ wallet_id text NOT NULL REFERENCES zfruit_vc195.wallets(id), op_key text NOT NULL, PRIMARY KEY(wallet_id,op_key));
+CREATE TABLE IF NOT EXISTS zfruit_vc195.escrow_state (singleton boolean PRIMARY KEY CHECK(singleton), payload jsonb NOT NULL);
+INSERT INTO zfruit_vc195.escrow_state VALUES(true,'[]') ON CONFLICT DO NOTHING;`;
+function create({pool,onFatal=()=>process.exit(1)}){
+ let client,started=false,closing=false,failed=false,active=false,tail=Promise.resolve(),queued=0,escrowProvider=()=>[],lastEscrow='[]',ownerDirty=false;
+ let out=[],ledger=[],newKeys=[];const dirty=new Set(),keys=new Map(),rawWallets=Object.create(null),rawOwner=DEFAULT_OWNER();
+ // Wrap nested objects, not only the root: gift, inventory, progress and ad state all mutate in place.
+ function tracker(mark){const cache=new WeakMap(),reverse=new WeakMap();function wrap(value){if(!value||typeof value!=='object')return value;if(reverse.has(value))return value;if(cache.has(value))return cache.get(value);const p=new Proxy(value,{get:(o,k)=>wrap(Reflect.get(o,k)),set(o,k,v){v=reverse.get(v)||v;if(!Object.is(o[k],v)){mark();Reflect.set(o,k,v);}return true;},deleteProperty(o,k){if(Object.hasOwn(o,k)){mark();return Reflect.deleteProperty(o,k);}return true;}});cache.set(value,p);reverse.set(p,value);return p;}return wrap;}
+ const perWallet=new Map();function walletWrap(k,v){let wrap=perWallet.get(k);if(!wrap){wrap=tracker(()=>{must(active,'wallet_mutation_outside_event');dirty.add(k);});perWallet.set(k,wrap);}return wrap(v);}
+ const wallets=new Proxy(rawWallets,{get(o,k){return typeof k==='string'?walletWrap(k,o[k]):o[k];},set(o,k,v){must(active,'wallet_mutation_outside_event');must(typeof k==='string'&&/^[A-Za-z0-9_-]{16,64}$/.test(k),'invalid_wallet_id');must(v&&typeof v==='object','invalid_wallet');o[k]=v;dirty.add(k);return true;},deleteProperty(){throw Error('wallet_deletion_forbidden');}});
+ const owner=tracker(()=>{must(active,'owner_mutation_outside_event');ownerDirty=true;})(rawOwner);
+ function fatal(e){if(failed)return;failed=true;console.error('PostgreSQL runtime stopped:',e?.code||'storage_error');try{onFatal(e);}catch{}}
+ async function transaction(fn){await client.query('BEGIN');try{await client.query("SET LOCAL statement_timeout='15s'");await client.query("SET LOCAL lock_timeout='5s'");const result=await fn();await client.query('COMMIT');return result;}catch(e){try{await client.query('ROLLBACK');}catch{}throw e;}}
+ async function boot(){must(!started,'already_started');client=await pool.connect();client.on?.('error',fatal);try{const lock=await client.query('SELECT pg_try_advisory_lock(195003) AS locked');must(lock.rows[0]?.locked,'another_runtime_active');const m=await client.query('SELECT payload FROM zfruit_vc195.import_manifest WHERE singleton');must(m.rowCount===1,'import_required');const w=await client.query('SELECT id,payload FROM zfruit_vc195.wallets');const o=await client.query('SELECT payload FROM zfruit_vc195.owner_state WHERE singleton');must(o.rowCount===1,'owner_state_missing');must(o.rows[0].payload&&typeof o.rows[0].payload.config==='object'&&Array.isArray(o.rows[0].payload.audit)&&typeof o.rows[0].payload.interest==='object','invalid_owner_state');Object.assign(rawOwner,o.rows[0].payload);for(const row of w.rows){must(/^[A-Za-z0-9_-]{16,64}$/.test(row.id)&&Number.isSafeInteger(row.payload?.coins)&&row.payload.coins>=0,'invalid_wallet_snapshot');rawWallets[row.id]=row.payload;}
+ await transaction(async()=>{await client.query(SCHEMA);for(const [id,v] of Object.entries(rawWallets)){const tx=Array.isArray(v.tx)?v.tx.filter(x=>typeof x==='string'):[];if(tx.length)await client.query('INSERT INTO zfruit_vc195.event_keys(wallet_id,op_key) SELECT $1,unnest($2::text[]) ON CONFLICT DO NOTHING',[id,tx]);}});
+ const k=await client.query('SELECT wallet_id,op_key FROM zfruit_vc195.event_keys');for(const row of k.rows){if(!keys.has(row.wallet_id))keys.set(row.wallet_id,new Set());keys.get(row.wallet_id).add(row.op_key);}const e=await client.query('SELECT payload FROM zfruit_vc195.escrow_state WHERE singleton');must(e.rowCount===1&&Array.isArray(e.rows[0].payload),'invalid_escrow_state');lastEscrow=JSON.stringify(e.rows[0].payload);started=true;return clone(e.rows[0].payload);
+ }catch(e){client.release(true);client=null;throw e;}}
+ function seen(id,k){return keys.get(id)?.has(k)||false;}
+ function remember(id,k){must(active,'operation_outside_event');if(seen(id,k))return;if(!keys.has(id))keys.set(id,new Set());keys.get(id).add(k);newKeys.push([id,k]);}
+ function record(id,row){must(active,'ledger_outside_event');ledger.push([id,clone(row)]);}
+ function defer(fn){must(active,'response_outside_event');out.push(fn);}
+ function run(fn,{limited=false}={}){if(!started||closing||failed)return Promise.reject(Error('runtime_unavailable'));if(limited&&queued>=256)return Promise.reject(Error('runtime_busy'));queued++;const p=tail.then(async()=>{must(!failed,'runtime_unavailable');active=true;dirty.clear();ownerDirty=false;out=[];ledger=[];newKeys=[];let result;try{result=await fn();const es=JSON.stringify(escrowProvider());const changed=es!==lastEscrow;if(dirty.size||ownerDirty||ledger.length||newKeys.length||changed){await transaction(async()=>{for(const id of dirty){const w=rawWallets[id];must(Number.isSafeInteger(w.coins)&&w.coins>=0,'invalid_balance');await client.query('INSERT INTO zfruit_vc195.wallets(id,payload) VALUES($1,$2::jsonb) ON CONFLICT(id) DO UPDATE SET payload=EXCLUDED.payload',[id,JSON.stringify(w)]);}if(ownerDirty)await client.query('UPDATE zfruit_vc195.owner_state SET payload=$1::jsonb WHERE singleton',[JSON.stringify(rawOwner)]);for(const [id,key] of newKeys)await client.query('INSERT INTO zfruit_vc195.event_keys(wallet_id,op_key) VALUES($1,$2)',[id,key]);for(const [id,row] of ledger)await client.query('INSERT INTO zfruit_vc195.event_ledger(wallet_id,payload) VALUES($1,$2::jsonb)',[id,JSON.stringify(row)]);if(changed)await client.query('UPDATE zfruit_vc195.escrow_state SET payload=$1::jsonb WHERE singleton',[es]);});lastEscrow=es;}active=false;const callbacks=out;out=[];for(const f of callbacks){try{f();}catch(e){console.error('response send failed');}}return result;}catch(e){active=false;out=[];fatal(e);throw e;}}).finally(()=>{queued--;});tail=p.catch(()=>{});return p;}
+ function escrowFromRooms(rooms){return [...rooms.values()].filter(r=>r.state!=='done').map(r=>({code:r.code,created:r.created,players:[...r.players.values()].filter(p=>p.paid).map(p=>({id:p.id,amount:r.fee+(p.spent||0)}))})).filter(r=>r.players.length);}
+ async function recover(escrow,economy){if(!escrow.length)return;await run(()=>{for(const room of escrow){must(typeof room.code==='string'&&Number.isSafeInteger(room.created)&&Array.isArray(room.players),'invalid_escrow');for(const p of room.players){must(Object.hasOwn(rawWallets,p.id)&&Number.isSafeInteger(p.amount)&&p.amount>=0,'invalid_escrow_player');if(!p.amount)continue;const w=economy.acct(p.id,0);const tx='recovery-'+crypto.createHash('sha256').update(room.code+':'+room.created+':'+p.id).digest('hex').slice(0,40);const r=economy.change(p.id,w,p.amount,'interrupted_room_refund',tx);must(r.ok,'refund_failed');}}});}
+ async function close(){closing=true;await tail;if(client){client.release(true);client=null;}await pool.end();}
+ return {wallets,owner,boot,run,seen,remember,record,defer,escrowFromRooms,recover,close,setEscrowProvider:f=>{escrowProvider=f;},isActive:()=>active,failed:()=>failed};
+}
+module.exports={create};

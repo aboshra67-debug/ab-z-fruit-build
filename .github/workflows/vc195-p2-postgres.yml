@@ -1,0 +1,62 @@
+name: VC195 P2 PostgreSQL integration
+on:
+  push:
+    branches: [review/vc195-p2-postgres]
+  pull_request:
+    branches: [challenge-server]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: zftest
+          POSTGRES_PASSWORD: disposable_ci_only
+          POSTGRES_DB: zftest
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U zftest -d zftest"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-save --ignore-scripts --no-package-lock pg@8.16.3
+      - run: node test/pg195.integration.js
+        env:
+          ZF_PG_TEST_ONLY: '1'
+          TEST_DATABASE_URL: postgres://zftest:disposable_ci_only@localhost:5432/zftest
+  runtime:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: zftest
+          POSTGRES_PASSWORD: disposable_ci_only
+          POSTGRES_DB: zfruntime
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U zftest -d zfruntime"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-save --ignore-scripts --no-package-lock pg@8.16.3
+      - run: node test/pg-runtime195.integration.js
+        env:
+          ZF_PG_TEST_ONLY: '1'
+          TEST_DATABASE_URL: postgres://zftest:disposable_ci_only@localhost:5432/zfruntime

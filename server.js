@@ -34,23 +34,38 @@ const CFG = {
 
 /* ---------- wallets (persistent JSON file; set DATA_DIR to a volume) ---------- */
 const walletFile = path.join(CFG.dataDir, 'wallets.json');
-let wallets = {};
-try { fs.mkdirSync(CFG.dataDir, { recursive: true }); wallets = JSON.parse(fs.readFileSync(walletFile, 'utf8')); } catch (e) { wallets = {}; }
+const pgMode=process.env.ZF_WALLET_MODE==='postgres';
+const marker=path.join(CFG.dataDir,'POSTGRES_AUTHORITY');
+if(!pgMode&&fs.existsSync(marker))throw Error('JSON authority disabled after PostgreSQL cutover');
+if(pgMode&&!process.env.DATABASE_URL)throw Error('DATABASE_URL required for PostgreSQL mode');
+const pg=pgMode?require('./pg-runtime195').create({pool:new (require('pg').Pool)({connectionString:process.env.DATABASE_URL,max:1,connectionTimeoutMillis:5000})}):null;
+let wallets=pg?pg.wallets:{};
+if(!pg)try { fs.mkdirSync(CFG.dataDir, { recursive: true }); wallets = JSON.parse(fs.readFileSync(walletFile, 'utf8')); } catch (e) { if(e.code!=='ENOENT')throw e;wallets = {}; }
+const event=(fn,limited=false)=>pg?pg.run(fn,{limited}):Promise.resolve().then(fn);
+function later(fn,ms){return setTimeout(()=>{if(pg)event(fn).catch(()=>{});else fn();},ms);}
+function emit(fn){if(pg&&pg.isActive())pg.defer(fn);else fn();}
+
 let saveTimer = null;
 function saveWallets(now) {
+  if(pg)return true;
   if (now) { clearTimeout(saveTimer); saveTimer = null; return writeWallets(); }
   if (saveTimer) return;
   saveTimer = setTimeout(() => { saveTimer = null; writeWallets(); }, 500);
 }
 function writeWallets() {
-  try { const tmp = walletFile + '.tmp'; fs.writeFileSync(tmp, JSON.stringify(wallets)); fs.renameSync(tmp, walletFile); } catch (e) { console.error('wallet save failed', e.message); }
+  if(pg)throw Error('JSON_write_forbidden');
+  try { const tmp = walletFile + '.tmp'; fs.writeFileSync(tmp, JSON.stringify(wallets)); fs.renameSync(tmp, walletFile); return true; } catch (e) { console.error('wallet save failed', e.message); return false; }
 }
-const economy = require('./economy').create(wallets, CFG.dataDir, () => saveWallets());
+const economy = require('./economy').create(wallets, CFG.dataDir, () => saveWallets(), pg);
+const google195 = require('./google195');
+const guest195 = require('./guest195');
+const owner195 = require('./owner195').create({dataDir:CFG.dataDir,wallets,economy,saveWallets,storage:pg});
 function wallet(id) { return economy.acct(id, CFG.startCoins); }
-function addCoins(id, n, src) { const w = wallet(id); const r = economy.change(id, w, n, src || 'challenge'); if (!r.ok) { w.coins = Math.max(0, w.coins + n); } saveWallets(); return w.coins; }
+function addCoins(id, n, src) { const w = wallet(id); const r = economy.change(id, w, n, src || 'challenge'); if (!r.ok) { if(pg)throw Error('room_balance_failure');w.coins = Math.max(0, w.coins + n); } saveWallets(); return w.coins; }
 
 /* ---------- rooms ---------- */
-const rooms = new Map();            // code -> room
+const rooms = new Map();
+if(pg)pg.setEscrowProvider(()=>pg.escrowFromRooms(rooms));            // code -> room
 const byDevice = new Map();         // deviceId -> code
 const DIFFS = ['easy', 'medium', 'hard'];
 const STYLES = ['race', 'speed', 'action'];
@@ -92,7 +107,7 @@ function newCode() {
   for (let i = 0; i < 200; i++) { const c = String(crypto.randomInt(0, 10000)).padStart(4, '0'); if (!rooms.has(c)) return c; }
   return null;
 }
-const send = (ws, o) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); };
+const send = (ws, o) => { if(ws&&ws.readyState===1){const msg=JSON.stringify(o);emit(()=>{if(ws.readyState===1)ws.send(msg);});} };
 function publicPlayers(room) {
   return [...room.players.values()].map(p => ({
     id: p.pub, name: p.name, host: p.id === room.host, remaining: p.remaining, total: p.total, score: p.score, state: p.state, timeMs: p.timeMs, online: !!(p.ws && p.ws.readyState === 1)
@@ -115,7 +130,7 @@ function closeRoom(room, reason, refund) {
 }
 function touchLobby(room) {
   clearTimeout(room.idle);
-  if (room.state === 'lobby') room.idle = setTimeout(() => closeRoom(room, 'idle', true), CFG.lobbyIdleMs);
+  if (room.state === 'lobby') room.idle = later(() => closeRoom(room, 'idle', true), CFG.lobbyIdleMs);
 }
 
 /* ---------- ranking + payout ---------- */
@@ -150,7 +165,7 @@ function finishRoom(room) {
     if (byDevice.get(p.id) === room.code) byDevice.delete(p.id);
     send(p.ws, { t: 'result', style: room.style, ranking: out, pot, coins: wallet(p.id).coins });
   }
-  room.timer = setTimeout(() => rooms.delete(room.code), CFG.doneKeepMs);
+  room.timer = later(() => rooms.delete(room.code), CFG.doneKeepMs);
 }
 function checkDone(room) {
   if (room.state !== 'playing') return;
@@ -166,11 +181,11 @@ function startRoom(room) {
   broadcast(room, { t: 'start', style: room.style, seed: room.seed, level: roomLevel(room), difficulty: room.difficulty, count: room.count || 0, events: room.events || EVENTS, durationMs: dur, countdownMs: CFG.countdownMs, serverNow: Date.now(), startAt: room.startAt });
   room.spent = 0; for (const p of room.players.values()) { p.state = 'playing'; p.remaining = null; p.timeMs = null; p.score = 0; p.total = null; p.spent = 0; }
   clearTimeout(room.idle);
-  room.timer = setTimeout(() => {
+  room.timer = later(() => {
     room.state = 'playing';
-    room.timer = setTimeout(() => { // time is up: players get a short grace to send their final report, then stragglers stop at their last report
+    room.timer = later(() => { // time is up: players get a short grace to send their final report, then stragglers stop at their last report
       broadcast(room, { t: 'timeup' });
-      room.timer = setTimeout(() => {
+      room.timer = later(() => {
         for (const p of room.players.values()) if (p.state === 'playing') p.state = 'timeout';
         finishRoom(room);
       }, CFG.timeupGraceMs);
@@ -189,18 +204,22 @@ async function handleSsv(req, res) {
     if (!r.ok && r.why === 'unknown_key') { keys = await ssv.getKeys(true); r = ssv.verify(raw, keys); }
     if (!r.ok) { res.writeHead(403); return res.end(r.why); }
     const p = r.params; if (AD_UNIT && !String(p.get('ad_unit') || '').endsWith(AD_UNIT.split('/').pop())) { res.writeHead(403); return res.end('ad_unit'); }
-    const out = economy.adVerified(p.get('user_id'), p.get('custom_data'), p.get('transaction_id')); saveWallets();
+    await event(()=>{economy.adVerified(p.get('user_id'), p.get('custom_data'), p.get('transaction_id'));saveWallets();});
     res.writeHead(200); res.end('ok');
   } catch (e) { console.error('ssv', e.message); res.writeHead(503); res.end('retry'); }
 }
+// Read bounded request body before acquiring the mutation queue; do not hold the writer on a slow client.
+async function ownerHttp(req,res){if(!pg)return owner195.route(req,res);let body;try{if(req.method==='POST'){let n=0,chunks=[];for await(const chunk of req){n+=chunk.length;if(n>16384)throw Error('body_too_large');chunks.push(chunk);}body=JSON.parse(Buffer.concat(chunks).toString('utf8')||'{}');}let status,headers,payload;const buffered={writeHead(s,h){status=s;headers=h;},end(b){payload=b;}};await event(()=>owner195.route(req,buffered,body),true);if(!res.destroyed){res.writeHead(status||500,headers);res.end(payload);}}catch(e){if(!res.destroyed){res.writeHead(e.message==='runtime_busy'?503:400,{'content-type':'application/json'});res.end(JSON.stringify({error:'request_failed'}));}}}
 const server = http.createServer((req, res) => {
+  if (req.url.startsWith('/owner195')) return ownerHttp(req,res);
   if (req.method === 'GET' && req.url.startsWith('/ssv?')) return handleSsv(req, res);
   if (req.url === '/health' || req.url === '/') {
-    res.writeHead(200, { 'content-type': 'application/json' });
-    return res.end(JSON.stringify({ ok: true, name: 'abzfruit-challenge', rooms: rooms.size, players: byDevice.size }));
+    const ok=!pg||!pg.failed();res.writeHead(ok?200:503, { 'content-type': 'application/json' });
+    return res.end(JSON.stringify({ ok, name: 'abzfruit-challenge', rooms: rooms.size, players: byDevice.size }));
   }
   res.writeHead(404); res.end();
 });
+server.requestTimeout=15000;
 const wss = new WebSocketServer({ server, maxPayload: 4096 });
 
 function cleanName(s) { s = String(s || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 14); return s || 'لاعب'; }
@@ -215,9 +234,9 @@ wss.on('connection', ws => {
     if (++ws.msgs > 60) return send(ws, { t: 'error', code: 'rate' });
     let m; try { m = JSON.parse(buf.toString()); } catch (e) { return send(ws, { t: 'error', code: 'bad_json' }); }
     if (!m || typeof m.t !== 'string') return send(ws, { t: 'error', code: 'bad_msg' });
-    try { handle(ws, m); } catch (e) { console.error('handler', e); send(ws, { t: 'error', code: 'server' }); }
+    if(pg)event(()=>handle(ws,m),true).catch(()=>{if(ws.readyState===1)ws.send(JSON.stringify({t:'error',code:'server'}));});else try { handle(ws, m); } catch (e) { console.error('handler', e); send(ws, { t: 'error', code: 'server' }); }
   });
-  ws.on('close', () => leaveSocket(ws));
+  ws.on('close', () => {if(pg)event(()=>leaveSocket(ws)).catch(()=>{});else leaveSocket(ws);});
   send(ws, { t: 'hi', proto: PROTO, events: EVENTS, countMin: COUNT_MIN, countMax: COUNT_MAX, speedCountMin: SPEED_COUNT_MIN, prices: CFG.prices, fee: CFG.entryFee, feeMin: FEE_MIN, feeMax: FEE_MAX, secsMin: SECS_MIN, secsMax: SECS_MAX, max: CFG.maxPlayers, levels: CFG.levels, durations: CFG.durations });
 });
 setInterval(() => { wss.clients.forEach(ws => { if (!ws.alive) return ws.terminate(); ws.alive = false; try { ws.ping(); } catch (e) { } }); }, 25000).unref();
@@ -241,12 +260,30 @@ function removePlayer(room, p, why) { // lobby only: refund and drop
 }
 
 function handle(ws, m) {
+  if (m.t === 'google_auth') {
+    if(ws.googleBusy || ws.id || (ws.googleLast && Date.now()-ws.googleLast<5000))return send(ws,{t:'google_result',ok:false,error:'rate'});
+    const id=String(m.deviceId||'');if(!/^[A-Za-z0-9_-]{16,64}$/.test(id))return send(ws,{t:'google_result',ok:false,error:'bad_device'});
+    ws.googleBusy=true;ws.googleLast=Date.now();
+    google195.verify(m.token).then(identity=>event(()=>{
+      if(ws.readyState!==1)return;
+      if(ws.id)return send(ws,{t:'google_result',ok:false,error:'already_connected'});
+      const linkError=guest195.mayLink(Object.hasOwn(wallets,id)?wallets[id]:null,m.guestProof);if(linkError)return send(ws,{t:'google_result',ok:false,error:linkError});
+      let session;try{session=google195.bind(wallets,id,identity);}catch(e){return send(ws,{t:'google_result',ok:false,error:String(e.message).slice(0,100)});}
+      if(saveWallets(true)===false)throw Error('storage_failed');send(ws,{t:'google_result',ok:true,session,name:identity.name});
+    })).catch(e=>send(ws,{t:'google_result',ok:false,error:String(e.message).slice(0,100)})).finally(()=>{ws.googleBusy=false;});return;
+  }
   if (m.t === 'ping') return send(ws, { t: 'pong', serverNow: Date.now() });
   if (m.t === 'hello') {
     const id = String(m.deviceId || '');
     if (!/^[A-Za-z0-9_-]{16,64}$/.test(id)) return send(ws, { t: 'error', code: 'bad_device' });
+    if (ws.id && ws.id !== id) return send(ws,{t:'error',code:'bad_device'});
+    const existing=Object.prototype.hasOwnProperty.call(wallets,id)?wallets[id]:null;
+    if(existing?.identity&&!google195.match(existing,m.session))return send(ws,{t:'error',code:'auth_required'});
+    const access=guest195.hello(existing,m.guestProof,process.env.ZF_REQUIRE_GUEST_PROOF==='1');
+    if(!existing?.identity&&!access.ok)return send(ws,{t:'error',code:access.code});
+    ws.authHash=existing?.authHash||null;
     ws.id = id; ws.name = cleanName(m.name); ws.walletOnly = m.wallet === true; // a wallet-only link never takes over a running room
-    const w = wallet(id); saveWallets();
+    const w = wallet(id); if(w.blocked){ws.id=null;return send(ws,{t:"error",code:"blocked"});} if(access.enroll){w.guestHash=access.enroll;if(saveWallets(true)===false)throw Error("storage_failed");} w.lastSeen=Date.now(); saveWallets();
     send(ws, { t: 'welcome', coins: w.coins, fee: CFG.entryFee, pub: pubId(id), prices: CFG.prices });
     if (ws.walletOnly) return;
     // reattach to a running game after a dropped connection
@@ -259,7 +296,9 @@ function handle(ws, m) {
   }
   if (!ws.id) return send(ws, { t: 'error', code: 'no_hello' });
   const w = wallet(ws.id);
-  if (ws.walletOnly && !['wallet', 'sync', 'migrate', 'txns', 'shop', 'buy', 'intro', 'gifts', 'gift_claim', 'missions', 'mission_claim', 'ad_begin', 'ad_claim'].includes(m.t)) return send(ws, { t: 'error', code: 'wallet_only' });
+  if(w.blocked) return send(ws,{t:"error",code:"blocked"});
+  if(w.identity&&ws.authHash!==w.authHash)return send(ws,{t:"error",code:"auth_required"});
+  if (ws.walletOnly && !['wallet', 'sync', 'migrate', 'txns', 'shop', 'buy', 'intro', 'gifts', 'gift_claim', 'missions', 'mission_claim', 'ad_begin', 'ad_claim', 'purchase_interest', 'presence'].includes(m.t)) return send(ws, { t: 'error', code: 'wallet_only' });
 
   if (m.t === 'wallet') return send(ws, { t: 'wallet', coins: w.coins, inv: w.inv });
   if (m.t === 'sync') { // offline-play operations + progress backup; the server balance is the reference
@@ -270,8 +309,10 @@ function handle(ws, m) {
   }
   if (m.t === 'migrate') { const r = economy.migrate(ws.id, w, m); saveWallets(); return send(ws, Object.assign({ t: 'migrated', coins: w.coins, inv: w.inv, progress: w.progress || null }, r)); }
   const re = o => send(ws, m.cid ? Object.assign(o, { cid: String(m.cid).slice(0, 40) }) : o); // calls from the wallet link are matched by cid
+  if (m.t === 'presence') {w.lastSeen=Date.now();saveWallets();return re({t:'presence',coins:w.coins,inv:w.inv});}
+  if (m.t === 'purchase_interest') return re({t:'purchase_interest',ok:owner195.interest(ws.id,String(m.pack||''))});
   if (m.t === 'shop') return re(Object.assign({ t: 'shop', coins: w.coins, inv: w.inv }, economy.shopView()));
-  if (m.t === 'buy') { const r = economy.buy(ws.id, w, m.item, m.txid); saveWallets(); return re(r.ok ? { t: 'bought', item: m.item, txid: m.txid, coins: w.coins, inv: w.inv, dup: !!r.dup } : { t: 'error', code: r.why === 'insufficient' ? 'no_coins' : 'shop_' + r.why, coins: w.coins, fee: r.price, item: m.item, txid: m.txid }); }
+  if (m.t === 'buy') { const r = economy.buy(ws.id, w, m.item, m.txid, m.quote); saveWallets(); return re(r.ok ? { t: 'bought', item: m.item, txid: m.txid, coins: w.coins, inv: w.inv, dup: !!r.dup } : { t: 'error', code: r.why === 'insufficient' ? 'no_coins' : 'shop_' + r.why, coins: w.coins, fee: r.price, item: m.item, txid: m.txid }); }
   if (m.t === 'intro') { const r = economy.intro(ws.id, w, String(m.tool)); saveWallets(); return re(r.ok ? { t: 'introduced', tool: m.tool, already: !!r.already, coins: w.coins } : { t: 'error', code: 'shop_' + r.why }); }
   if (m.t === 'ad_begin') { if (process.env.ADS_ENABLED === '0') return re({ t: 'error', code: 'ads_off' }); const r = economy.adBegin(ws.id, w, m.kind, m.ref, m.amt, Date.now()); saveWallets(); return re(r.ok ? { t: 'ad_ready', nonce: r.nonce, uid: r.uid, kind: m.kind } : { t: 'error', code: r.why, kind: m.kind }); }
   if (m.t === 'ad_claim') { const r = economy.adClaim(ws.id, w, m.nonce, Date.now()); saveWallets(); return re(r.ok ? Object.assign({ t: 'ad_done', coins: w.coins, inv: w.inv, nonce: m.nonce }, r) : { t: 'error', code: 'ad_' + r.why, nonce: m.nonce, kind: m.kind }); }
@@ -404,9 +445,10 @@ function addPlayer(room, ws) {
   send(ws, { t: 'wallet', coins: wallet(id).coins });
 }
 
+async function initStorage(){if(pg){const escrow=await pg.boot();economy.setOwnerConfig(pg.owner.config);await pg.recover(escrow,economy);if(process.env.ZF_POSTGRES_MARK_VOLUME==='1'){fs.mkdirSync(CFG.dataDir,{recursive:true});fs.writeFileSync(marker,'PostgreSQL is the wallet authority\n',{mode:0o600});}}}
 if (require.main === module) {
-  server.listen(CFG.port, () => console.log('abzfruit challenge server on', CFG.port, JSON.stringify({ fee: CFG.entryFee, start: CFG.startCoins, data: CFG.dataDir })));
-  const bye = () => { saveWallets(true); process.exit(0); };
+  initStorage().then(()=>server.listen(CFG.port, () => console.log('abzfruit challenge server on', CFG.port, pg?'postgres':'legacy'))).catch(e=>{console.error('Storage initialization failed:',e.code||e.message);process.exit(1);});
+  const bye = () => { if(pg){server.close();pg.close().then(()=>process.exit(0),()=>process.exit(1));}else{saveWallets(true);process.exit(0);} };
   process.on('SIGTERM', bye); process.on('SIGINT', bye);
 }
-module.exports = { PROTO, server, wss, CFG, rooms, wallets, wallet, saveWallets };
+module.exports = { PROTO, server, wss, CFG, rooms, wallets, wallet, saveWallets, initStorage, pg };

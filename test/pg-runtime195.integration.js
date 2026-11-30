@@ -1,0 +1,21 @@
+'use strict';
+const assert=require('node:assert/strict'),{Pool}=require('pg'),R=require('../pg-runtime195');
+(async()=>{if(process.env.ZF_PG_TEST_ONLY!=='1'||!process.env.TEST_DATABASE_URL)throw Error('Dedicated disposable test database required');
+const url=process.env.TEST_DATABASE_URL,pool=()=>new Pool({connectionString:url,max:1}),db=pool(),id='fixture195wallet0001',id2='fixture195wallet0002';
+let rt,fatals=0,n=0;const ok=(c,m)=>{assert.ok(c,m);n++;console.log('PASS '+m);};
+const init=async()=>{rt=R.create({pool:pool(),onFatal:()=>fatals++});const escrow=await rt.boot();return escrow;};
+const balance=async id=>Number((await db.query('SELECT coins FROM zfruit_vc195.wallets WHERE id=$1',[id])).rows[0].coins);
+const change=(id,w,delta,src,key)=>{if(rt.seen(id,key))return {ok:true,dup:true};w.coins+=delta;rt.remember(id,key);rt.record(id,{d:delta,b:w.coins,s:src,id:key});return {ok:true};};
+try{
+await db.query("CREATE SCHEMA zfruit_vc195; CREATE TABLE zfruit_vc195.wallets(id text PRIMARY KEY,payload jsonb NOT NULL,coins bigint GENERATED ALWAYS AS ((payload->>'coins')::bigint) STORED CHECK(coins>=0 AND coins<900)); CREATE TABLE zfruit_vc195.owner_state(singleton boolean PRIMARY KEY,payload jsonb NOT NULL); CREATE TABLE zfruit_vc195.import_manifest(singleton boolean PRIMARY KEY,payload jsonb NOT NULL);");
+await db.query("INSERT INTO zfruit_vc195.import_manifest VALUES(true,'{}'); INSERT INTO zfruit_vc195.owner_state VALUES(true,'{\"config\":{},\"audit\":[],\"interest\":{}}')");
+await db.query('INSERT INTO zfruit_vc195.wallets(id,payload) VALUES($1,$3::jsonb),($2,$4::jsonb)',[id,id2,JSON.stringify({coins:500,tx:['historical'],inv:{hand:1}}),JSON.stringify({coins:100,tx:[]})]);
+await init();let w=rt.wallets[id];const other=R.create({pool:pool(),onFatal:()=>{}});await assert.rejects(other.boot(),/another_runtime_active/);await other.close();ok(true,'one active PostgreSQL writer');
+let ack=false,seenBefore;await rt.run(async()=>{change(id,w,25,'fixture','credit1');w.inv.hand=3;seenBefore=await balance(id);rt.defer(()=>{ack=true;});});ok(seenBefore===500&&ack&&await balance(id)===525,'ack only after committed wallet');ok(rt.seen(id,'historical'),'imported idempotency key retained');
+await Promise.all([rt.run(()=>change(id,w,25,'fixture','replay1')),rt.run(()=>change(id,w,25,'fixture','replay1'))]);ok(await balance(id)===550,'serialized concurrent replay');
+await rt.run(()=>{rt.owner.config={tools:{hand:75}};rt.owner.interest[id]={pack:'premium'};});ok((await db.query('SELECT payload FROM zfruit_vc195.owner_state')).rows[0].payload.config.tools.hand===75,'owner state committed');
+const rooms=new Map([['1234',{code:'1234',created:1234,state:'playing',fee:100,players:new Map([[id,{id,paid:true,spent:25}]])}]]);rt.setEscrowProvider(()=>rt.escrowFromRooms(rooms));await rt.run(()=>change(id,w,-125,'room','room1'));ok(await balance(id)===425&&(await db.query('SELECT payload FROM zfruit_vc195.escrow_state')).rows[0].payload[0].players[0].amount===125,'escrow and debit committed atomically');
+await rt.close();let esc=await init();w=rt.wallets[id];await rt.recover(esc,{acct:id=>rt.wallets[id],change});ok(await balance(id)===550,'restart refunded interrupted room');await rt.close();esc=await init();w=rt.wallets[id];await rt.recover(esc,{acct:id=>rt.wallets[id],change});ok(esc.length===0&&await balance(id)===550&&w.inv.hand===3&&rt.owner.config.tools.hand===75,'restart no duplicate refund or data loss');ok(rt.seen(id,'replay1'),'idempotency survives restart');
+ack=false;await assert.rejects(rt.run(()=>{change(id,w,25,'fixture','rollback1');rt.wallets[id2].coins=999;rt.defer(()=>{ack=true;});}),e=>e.code==='23514');ok(!ack&&fatals===1&&await balance(id)===550&&await balance(id2)===100,'real SQL constraint failure rolls back multiple wallets and suppresses ack');ok(Number((await db.query("SELECT coalesce(sum((payload->>'d')::int),0) AS total FROM zfruit_vc195.event_ledger")).rows[0].total)===50,'ledger reconciles after failure');
+console.log('ALL OK '+n+' checks on real PostgreSQL');
+}finally{if(rt)await rt.close();await db.end();}})().catch(e=>{console.error(e);process.exitCode=1;});
