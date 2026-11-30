@@ -1,0 +1,19 @@
+name: P6 independent owner security
+on:
+  push:
+    branches: [preview/vc195-p6-independent-owner]
+  pull_request:
+    branches: [preview/vc195-p5-owner-login]
+permissions:
+  contents: read
+jobs:
+  auth:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --check preview-start195.js && node --check owner195-ui.js
+      - run: node test/preview-login195.test.js
+      - run: node test/preview-independent195.test.js
