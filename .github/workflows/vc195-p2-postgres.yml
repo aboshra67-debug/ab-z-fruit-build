@@ -2,6 +2,8 @@ name: VC195 P2 PostgreSQL integration
 on:
   push:
     branches: [review/vc195-p2-postgres]
+  pull_request:
+    branches: [challenge-server]
   workflow_dispatch:
 permissions:
   contents: read
