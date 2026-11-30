@@ -1,0 +1,35 @@
+name: VC195 P4 full server integration
+on:
+  push:
+    branches: [review/vc195-p2-postgres]
+  pull_request:
+    branches: [challenge-server]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  full-server:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: zftest
+          POSTGRES_PASSWORD: disposable_ci_only
+          POSTGRES_DB: zffull
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U zftest -d zffull"
+          --health-interval 5s --health-timeout 5s --health-retries 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --ignore-scripts --no-package-lock
+      - run: node --check server.js && node --check owner195-ui.js && node --check economy.js
+      - run: node test/full195.integration.js
+        env:
+          ZF_PG_TEST_ONLY: '1'
+          TEST_DATABASE_URL: postgres://zftest:disposable_ci_only@localhost:5432/zffull
