@@ -244,7 +244,7 @@ wss.on('connection', ws => {
     if(pg)event(()=>handle(ws,m),true).catch(()=>{if(ws.readyState===1)ws.send(JSON.stringify({t:'error',code:'server'}));});else try { handle(ws, m); } catch (e) { console.error('handler', e); send(ws, { t: 'error', code: 'server' }); }
   });
   ws.on('close', () => {if(pg)event(()=>leaveSocket(ws)).catch(()=>{});else leaveSocket(ws);});
-  send(ws, { t: 'hi', proto: PROTO, events: EVENTS, countMin: COUNT_MIN, countMax: COUNT_MAX, speedCountMin: SPEED_COUNT_MIN, prices: CFG.prices, fee: CFG.entryFee, feeMin: FEE_MIN, feeMax: FEE_MAX, secsMin: SECS_MIN, secsMax: SECS_MAX, max: CFG.maxPlayers, levels: CFG.levels, durations: CFG.durations });
+  send(ws, { t: 'hi', proto: PROTO, googleAuth: googleProduction196.ready(process.env,Boolean(pg)), events: EVENTS, countMin: COUNT_MIN, countMax: COUNT_MAX, speedCountMin: SPEED_COUNT_MIN, prices: CFG.prices, fee: CFG.entryFee, feeMin: FEE_MIN, feeMax: FEE_MAX, secsMin: SECS_MIN, secsMax: SECS_MAX, max: CFG.maxPlayers, levels: CFG.levels, durations: CFG.durations });
 });
 setInterval(() => { wss.clients.forEach(ws => { if (!ws.alive) return ws.terminate(); ws.alive = false; try { ws.ping(); } catch (e) { } }); }, 25000).unref();
 
