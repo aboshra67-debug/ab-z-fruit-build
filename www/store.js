@@ -1,0 +1,79 @@
+/* VC185: store screen. Tools and bundles are bought with coins on the server (atomic, idempotent); coin packs are
+   shown but not for sale until Google Play Billing is connected. Uses only ZFWallet and ZF.show/menu. */
+(function () {
+  'use strict';
+  var $ = function (i) { return document.getElementById(i); };
+  var AR = { title: 'المتجر', tools: 'الأدوات', bundles: 'العروض', coins: 'العملات', buy: 'اشتري', owned: 'عندك', soon: 'قريباً', loading: 'بحمّل المتجر…', offline: 'المتجر محتاج اتصال بالإنترنت', retry: 'حاول تاني', need: 'رصيدك مش كفاية', bought: 'تم الشراء', worth: 'بدل', save: 'وفّر', packNote: 'شراء العملات بالفلوس الحقيقية هيتفعل مع Google Play قريباً. العملات بتتكسب كمان من الفوز بالمراحل.', coinsUnit: 'عملة', store: 'المتجر',
+    n_hand: 'نقل فاكهة', n_blast: 'قنبلة', n_swap: 'تبديل', n_cut: 'مقص', n_magnet: 'مغناطيس', n_freeze: 'تجميد العوائق', n_shuffle: 'إعادة ترتيب',
+    d_hand: 'انقل فاكهة لمكان تاني', d_blast: 'امسح الفاكهة القريبة', d_swap: 'بدّل فاكهتين', d_cut: 'اقطع حبل أو عائق مناسب', d_magnet: 'اجذب الفاكهة المتشابهة', d_freeze: 'جمّد العوائق لفترة', d_shuffle: 'أعد ترتيب كل الفاكهة',
+    b_hand10: 'نقل الفاكهة × 10', b_blast10: 'قنابل × 10', b_cut10: 'مقص × 10', b_swap10: 'تبديل × 10', b_magnet10: 'مغناطيس × 10', b_freeze10: 'تجميد × 10', b_rescue: 'باقة الإنقاذ', b_pro: 'باقة المحترف',
+    p_starter: 'البداية', p_bronze: 'البرونزية', p_silver: 'الفضية', p_gold: 'الذهبية', p_diamond: 'الماسية', p_royal: 'الملكية' };
+  var EN = { title: 'Store', tools: 'Boosters', bundles: 'Offers', coins: 'Coins', buy: 'Buy', owned: 'Owned', soon: 'Soon', loading: 'Loading the store…', offline: 'The store needs an internet connection', retry: 'Try again', need: 'Not enough coins', bought: 'Purchased', worth: 'was', save: 'Save', packNote: 'Buying coins with real money will be enabled with Google Play soon. You also earn coins by winning levels.', coinsUnit: 'coins', store: 'Store',
+    n_hand: 'Move Fruit', n_blast: 'Bomb', n_swap: 'Swap', n_cut: 'Scissors', n_magnet: 'Magnet', n_freeze: 'Freeze', n_shuffle: 'Shuffle',
+    d_hand: 'Move a fruit to another spot', d_blast: 'Clear nearby fruits', d_swap: 'Swap two fruits', d_cut: 'Cut the matching rope or obstacle', d_magnet: 'Attract matching fruits', d_freeze: 'Freeze obstacles for a while', d_shuffle: 'Rearrange all fruits',
+    b_hand10: 'Move Fruit × 10', b_blast10: 'Bombs × 10', b_cut10: 'Scissors × 10', b_swap10: 'Swaps × 10', b_magnet10: 'Magnets × 10', b_freeze10: 'Freezes × 10', b_rescue: 'Rescue pack', b_pro: 'Pro pack',
+    p_starter: 'Starter', p_bronze: 'Bronze', p_silver: 'Silver', p_gold: 'Gold', p_diamond: 'Diamond', p_royal: 'Royal' };
+  var ICON = { hand: 'tool163_hand.svg', blast: 'tool163_blast.svg', swap: 'tool163_swap.svg', cut: 'def150_cut.png', magnet: 'tool185_magnet.svg', freeze: 'tool163_freeze.svg', shuffle: 'tool163_shuffle.svg' };
+  var BORDER_ORDER = ['hand', 'blast', 'swap', 'cut', 'magnet', 'freeze', 'shuffle'];
+  var tab = 'tools', shop = null, busy = {}, loading = false;
+  function L() { return window.ZF && ZF.lang && ZF.lang() === 'en' ? EN : AR; }
+  function T(k) { var l = L(); return l[k] != null ? l[k] : AR[k] || k; }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function uid() { var a = new Uint8Array(9); try { crypto.getRandomValues(a); } catch (e) { for (var i = 0; i < 9; i++) a[i] = Math.floor(Math.random() * 256); } return 'b' + Array.prototype.map.call(a, function (b) { return ('0' + b.toString(16)).slice(-2); }).join(''); }
+  function coinsNow() { return window.ZF && ZF.save ? ZF.save.coins : 0; }
+  function inv() { return window.ZFWallet ? ZFWallet.inv() : {}; }
+  function status(msg, retry) { var el = $('stStatus185'); if (!msg) { el.classList.add('hidden'); return; } el.classList.remove('hidden'); el.innerHTML = '<span>' + esc(msg) + '</span>' + (retry ? '<button type="button" id="stRetry185">' + esc(T('retry')) + '</button>' : ''); var b = $('stRetry185'); if (b) b.addEventListener('click', load); }
+  function toast(msg) { var t = $('toast'); if (window.ZF && ZF.toast) return ZF.toast(msg); if (t) { t.textContent = msg; t.classList.remove('hidden'); setTimeout(function () { t.classList.add('hidden'); }, 1500); } }
+
+  function load() {
+    if (loading) return; loading = true; status(T('loading')); render();
+    ZFWallet.call({ t: 'shop' }, function (m) {
+      loading = false;
+      if (m.t === 'shop') { shop = m; status(''); } else status(T('offline'), true);
+      render();
+    });
+  }
+  function render() {
+    $('stTitle185').textContent = T('title'); $('stCoins185').textContent = coinsNow();
+    var tabs = $('stTabs185').children; ['tools', 'bundles', 'coins'].forEach(function (k, i) { tabs[i].textContent = T(k); tabs[i].className = k === tab ? 'on' : ''; });
+    var el = $('stList185'), h = '';
+    if (!shop) { el.innerHTML = ''; return; }
+    var iv = inv(), bal = coinsNow();
+    if (tab === 'tools') {
+      BORDER_ORDER.forEach(function (k) {
+        if (shop.tools[k] == null) return;
+        h += '<div class="st185row"><img class="ic" src="assets/ui/' + ICON[k] + '" alt=""><div class="tx"><b>' + esc(T('n_' + k)) + '</b><small>' + esc(T('d_' + k)) + '</small>' + (iv[k] ? '<em>' + esc(T('owned')) + ': ' + iv[k] + '</em>' : '') + '</div><button type="button" class="buy' + (busy['tool:' + k] ? ' wait' : '') + (bal < shop.tools[k] ? ' short' : '') + '" data-item="tool:' + k + '"><img src="assets/el/coin.png" alt=""><span>' + shop.tools[k] + '</span></button></div>';
+      });
+    } else if (tab === 'bundles') {
+      Object.keys(shop.bundles).forEach(function (k) {
+        var b = shop.bundles[k], list = Object.keys(b.items).map(function (t) { return '<span><img src="assets/ui/' + ICON[t] + '" alt="">×' + b.items[t] + '</span>'; }).join('');
+        h += '<div class="st185row bundle"><div class="tx"><b>' + esc(T('b_' + k)) + '</b><div class="items">' + list + '</div><small class="save">' + esc(T('worth')) + ' <s>' + b.worth + '</s> · ' + esc(T('save')) + ' ' + Math.round((1 - b.price / b.worth) * 100) + '%</small></div><button type="button" class="buy' + (busy['bundle:' + k] ? ' wait' : '') + (bal < b.price ? ' short' : '') + '" data-item="bundle:' + k + '"><img src="assets/el/coin.png" alt=""><span>' + b.price + '</span></button></div>';
+      });
+    } else {
+      h += '<p class="st185note">' + esc(T('packNote')) + '</p>';
+      shop.packs.forEach(function (p) { h += '<div class="st185row pack"><img class="ic" src="assets/el/coin.png" alt=""><div class="tx"><b>' + p.coins.toLocaleString(L() === EN ? 'en-US' : 'ar-EG') + ' ' + esc(T('coinsUnit')) + '</b><small>' + esc(T('p_' + p.id)) + '</small></div><button type="button" class="buy soon" disabled>' + esc(T('soon')) + '</button></div>'; });
+    }
+    el.innerHTML = h;
+  }
+  function buy(item) {
+    if (busy[item] || !shop) return;
+    var price = item.indexOf('tool:') === 0 ? shop.tools[item.slice(5)] : shop.bundles[item.slice(7)].price;
+    if (coinsNow() < price) { toast(T('need')); return; }
+    busy[item] = 1; render();
+    ZFWallet.call({ t: 'buy', item: item, txid: uid() }, function (m) {
+      delete busy[item];
+      if (m.t === 'bought') toast(T('bought')); else if (m.code === 'no_coins') toast(T('need')); else toast(T('offline'));
+      render();
+    });
+  }
+  function open() { if (window.ZF) ZF.show('sStore185'); tab = 'tools'; render(); load(); }
+  document.addEventListener('DOMContentLoaded', function () {
+    $('btnStore185').addEventListener('click', open); $('menuPill185').addEventListener('click', open);
+    $('stBack185').addEventListener('click', function () { ZF.menu(); });
+    $('stTabs185').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; tab = b.getAttribute('data-tab'); render(); });
+    $('stList185').addEventListener('click', function (e) { var b = e.target.closest('.buy'); if (b && b.getAttribute('data-item')) buy(b.getAttribute('data-item')); });
+    var t = $('btnStoreT185'); if (t) t.textContent = T('store');
+  });
+  window.ZF_STORE185 = { open: open, render: render };
+  setInterval(function () { if (!$('sStore185').classList.contains('hidden')) { $('stCoins185').textContent = coinsNow(); } }, 600);
+})();

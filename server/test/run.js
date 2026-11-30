@@ -156,7 +156,7 @@ const coins = c => S.wallet(c.id).coins;
 
   // VC180: room settings chosen at creation (fruit count, action events, max players) and changed by the host in the lobby
   const k1 = new C('K1'), k2 = new C('K2'), k3 = new C('K3'), k4 = new C('K4'); for (const c of [k1, k2, k3, k4]) await c.open();
-  const hiMsg = k1.msgs.find(m => m.t === 'hi'); ok(hiMsg && hiMsg.proto === 5 && hiMsg.events.length === 6 && hiMsg.countMax === 120, 'hi carries protocol 5, events and count limits');
+  const hiMsg = k1.msgs.find(m => m.t === 'hi'); ok(hiMsg && hiMsg.proto === 6 && hiMsg.events.length === 6 && hiMsg.countMax === 120, 'hi carries protocol 6, events and count limits');
   k1.send({ t: 'create', difficulty: 'hard', style: 'action', count: 41, events: ['bee', 'monkey', 'zzz'], max: 3 }); const kc = await k1.wait('created');
   ok(kc.room.style === 'action' && kc.room.difficulty === 'hard' && kc.room.count === 42 && kc.room.max === 3, 'create stores style/difficulty/even count/max (got ' + kc.room.count + '/' + kc.room.max + ')');
   ok(kc.room.events.join() === 'monkey,bee', 'events filtered to the valid list in canonical order (got ' + kc.room.events + ')');
@@ -179,7 +179,7 @@ const coins = c => S.wallet(c.id).coins;
 
   // VC181: entry fee and duration chosen per room
   const f1 = new C('F1'), f2 = new C('F2'); await f1.open(); await f2.open();
-  const hi2 = f1.msgs.find(m => m.t === 'hi'); ok(hi2.proto === 5 && hi2.feeMin === 10 && hi2.feeMax === 5000 && hi2.secsMin === 30 && hi2.secsMax === 1800, 'hi lists fee and time limits, protocol 5');
+  const hi2 = f1.msgs.find(m => m.t === 'hi'); ok(hi2.proto === 6 && hi2.feeMin === 10 && hi2.feeMax === 5000 && hi2.secsMin === 30 && hi2.secsMax === 1800, 'hi lists fee and time limits, protocol 6');
   f1.send({ t: 'create', difficulty: 'easy', fee: 200, secs: 120 }); const fc = await f1.wait('created');
   ok(fc.room.fee === 200 && fc.room.secs === 120 && fc.room.durationMs === 120000 && fc.coins === 300, 'create with fee 200 and 2 minutes (got ' + fc.room.fee + '/' + fc.room.durationMs + '/' + fc.coins + ')');
   f2.send({ t: 'join', code: fc.code }); const fj = await f2.wait('joined'); ok(fj.coins === 300, 'guest pays the room fee 200');
@@ -234,6 +234,24 @@ const coins = c => S.wallet(c.id).coins;
   ok(wl.msgs.some(m => m.t === 'error' && m.code === 'wallet_only') && !wl.msgs.some(m => m.t === 'room'), 'wallet-only link cannot join or create rooms and gets no room feed');
   e1.send({ t: 'leave' }); await e1.wait('left', m => !m._seen); wl.close();
   const hist = fs.readFileSync(path.join(tmp, 'ledger.jsonl'), 'utf8').trim().split('\n').map(JSON.parse).filter(r => r.a === e1.id.slice(0, 8)).map(r => r.s); ok(hist.includes('challenge') && hist.includes('play') && hist.includes('spend'), 'ledger tags sources: ' + [...new Set(hist)]);
+
+  // VC185: store catalog, atomic purchases, introductory free use
+  const sh = new C('SH'); await sh.open(); sh.send({ t: 'shop' }); const cat = await sh.wait('shop');
+  ok(cat.tools.hand === 25 && cat.tools.magnet === 100 && cat.tools.shuffle === 150 && cat.bundles.pro.price === 2000 && cat.packs.length === 6 && cat.packs.every(p => p.available === false), 'catalog has plan prices; coin packs are not for sale yet');
+  ok(Object.values(cat.bundles).every(b => b.worth > b.price), 'every bundle is a real discount (worth > price)');
+  sh.send({ t: 'buy', item: 'tool:hand', txid: 'buy-0000001' }); let bo = await sh.wait('bought'); ok(bo.coins === 475 && bo.inv.hand === 1, 'tool bought: 500-25, stock 1');
+  sh.send({ t: 'buy', item: 'tool:hand', txid: 'buy-0000001' }); const bdup = await sh.wait('bought', m => m !== bo); ok(bdup.dup && bdup.coins === 475 && bdup.inv.hand === 1, 'repeating a purchase id charges nothing');
+  sh.send({ t: 'buy', item: 'bundle:pro', txid: 'buy-0000002' }); ok((await sh.wait('error', m => m.item === 'bundle:pro')).code === 'no_coins' && coins(sh) === 475, 'not enough coins: nothing charged, nothing granted');
+  sh.send({ t: 'buy', item: 'tool:__proto__', txid: 'buy-0000009' }); ok((await sh.wait('error', m => m.item === 'tool:__proto__')).code === 'shop_bad_item', 'unknown or prototype item refused');
+  S.wallet(sh.id).coins = 5000;
+  sh.send({ t: 'buy', item: 'bundle:rescue', txid: 'buy-0000003' }); bo = await sh.wait('bought', m => m.item === 'bundle:rescue'); ok(bo.coins === 4400 && bo.inv.blast === 5 && bo.inv.cut === 5 && bo.inv.swap === 5 && bo.inv.hand === 1, 'bundle adds all items for 600');
+  sh.send({ t: 'buy', item: 'bundle:pro', txid: 'buy-0000004' }); bo = await sh.wait('bought', m => m.item === 'bundle:pro'); ok(bo.coins === 2400 && bo.inv.magnet === 10 && bo.inv.blast === 15, 'pro bundle adds 4 tool types for 2000');
+  sh.send({ t: 'intro', tool: 'freeze' }); let it = await sh.wait('introduced'); ok(!it.already && it.inv.freeze === 1, 'first use of a tool is granted once');
+  sh.send({ t: 'intro', tool: 'freeze' }); it = await sh.wait('introduced', m => m !== it); ok(it.already && it.inv.freeze === 1, 'the introductory grant cannot be repeated');
+  const lw = new C('LW', sh.id); lw.ws = new WebSocket('ws://127.0.0.1:' + port); lw.ws.on('message', b => lw.msgs.push(JSON.parse(b))); await new Promise(r => lw.ws.on('open', r));
+  lw.send({ t: 'hello', deviceId: sh.id, name: 'w', wallet: true }); await sleep(100); lw.send({ t: 'buy', item: 'tool:swap', txid: 'buy-0000005' }); await sleep(150);
+  ok(lw.msgs.some(m => m.t === 'bought' && m.coins === 2350), 'the wallet-only link can use the store'); lw.close();
+  const lg = fs.readFileSync(path.join(tmp, 'ledger.jsonl'), 'utf8').trim().split('\n').map(JSON.parse); ok(lg.some(r => r.s === 'buy:bundle:pro' && r.d === -2000), 'purchases are in the ledger');
 
   // persistence
   S.saveWallets(true); const disk = JSON.parse(fs.readFileSync(path.join(tmp, 'wallets.json'), 'utf8')); ok(disk[d1.id] && disk[d1.id].coins === 600, 'wallets persisted to disk');

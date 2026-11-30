@@ -1563,7 +1563,7 @@
   }
 
   /* ---------------- UI wiring ---------------- */
-  function show(id) { ['sSplash', 'sMenu', 'sLevels','sModes155','sOnline172'].forEach(function (s) { $(s).classList.toggle('hidden', s !== id); }); screen = id; $('hud').classList.add('hidden'); }
+  function show(id) { ['sSplash', 'sMenu', 'sLevels','sModes155','sOnline172','sStore185'].forEach(function (s) { $(s).classList.toggle('hidden', s !== id); }); screen = id; $('hud').classList.add('hidden'); }
   function updateCoins() { $('coinsTxt').textContent = save.coins; $('menuCoins').textContent = save.coins; if (window.ZFWallet) ZFWallet.changed(save.coins); }
   function totalStars() { var s = 0; for (var k in save.stars) s += save.stars[k]; return s; }
   function updateCounter() { var c = G ? Math.max(0, G.remaining) : 0; if ($('cntTxt').textContent != c) $('cntTxt').textContent = c; }
@@ -1591,7 +1591,7 @@
     if(typeof variant==='string')mode155=variant;
     hideAllPopups(); mode = 'play'; n = Math.max(1, Math.min(LV.MAX_LEVEL, n | 0));
     G = buildLevel(n, false); G.state = 'play';if(G.variant155==='classic'&&G.assist155>=5&&!G.cfg.defense152.length){extendChannel(1);G.powerUsed++;}positionRails154();$('def149_panel').classList.add('hidden');showCut147();
-    show(null); ['sSplash', 'sMenu', 'sLevels','sModes155','sOnline172'].forEach(function (s) { $(s).classList.add('hidden'); });
+    show(null); ['sSplash', 'sMenu', 'sLevels','sModes155','sOnline172','sStore185'].forEach(function (s) { $(s).classList.add('hidden'); });
     $('hud').classList.remove('hidden'); $('lvlTxt').textContent = n; updateCoins(); updateCounter();refreshMode155();
     $('cntIcon').src = 'assets/fruits/' + FR[(n * 3) % Math.min(FR.length, 8)].n + '.png';
     var h = $('hint'); h.classList.add('hidden');
@@ -1688,7 +1688,7 @@
       if (!$('pAd').classList.contains('hidden')) return 'ok';
       var ps = ['pSettings', 'pPause', 'pWin', 'pLose','pChallenge155']; for (var i = 0; i < ps.length; i++) if (!$(ps[i]).classList.contains('hidden')) { if (ps[i] === 'pSettings') $('pSettings').classList.add('hidden'); else if (ps[i] === 'pPause') { $('pPause').classList.add('hidden'); if (G) G.state = 'play'; } else showMenu(); return 'ok'; }
       if (screen === 'sOnline172' && window.ZF_ONLINE172) return window.ZF_ONLINE172.back();
-      if (screen === 'sLevels'||screen==='sModes155') { showMenu(); return 'ok'; }
+      if (screen === 'sLevels'||screen==='sModes155'||screen==='sStore185') { showMenu(); return 'ok'; }
       if (mode === 'play' && G && G.online172) { if (window.ZF_ONLINE172) window.ZF_ONLINE172.askLeave(); return 'ok'; }
       if (mode === 'play') { if (G && G.state === 'play') { G.state = 'paused'; $('pPause').classList.remove('hidden'); } return 'ok'; }
       return 'exit';

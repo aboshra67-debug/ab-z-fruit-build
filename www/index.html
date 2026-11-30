@@ -40,7 +40,7 @@
   <!-- main menu -->
   <div class="screen hidden" id="sMenu">
     <div class="menuTop">
-      <div class="pill"><img src="assets/el/coin.png" alt=""><b id="menuCoins">0</b></div>
+      <div class="pill" id="menuPill185"><img src="assets/el/coin.png" alt=""><b id="menuCoins">0</b><span class="plus185">+</span></div>
       <div class="pill"><img src="assets/el/star.png" alt=""><b id="menuStars">0</b></div>
     </div>
     <div class="logo"><div class="logoMain">AB <span>Z</span> Fruit</div><div class="logoTag">زحلقها</div></div>
@@ -51,6 +51,7 @@
         <button class="big orange" id="btnLevels" data-t="levels">المراحل</button>
         <button class="big purple" id="btnModes" data-t="modes155">تحديات اللعب</button>
       </div>
+      <button class="big blue" id="btnStore185" type="button">🛒 <span id="btnStoreT185">المتجر</span></button>
     </div>
     <div class="menuIcons">
       <button class="ib" id="btnSettings"><img src="assets/ui/settings.png" alt=""></button>
@@ -62,6 +63,14 @@
 
   <div class="screen hidden" id="sModes155"><div class="topbar"><button class="ib" id="modesBack155"><img src="assets/ui/back.png" alt=""></button><h2 data-t="modes155">تحديات اللعب</h2><span class="sp"></span></div><div class="modes155"><button class="big green" id="classic155" data-t="classic155">اللعب الكلاسيكي</button><button class="big orange hidden" id="timed155" data-t="timed155">تحدي الوقت</button><button class="big blue hidden" id="speed155" data-t="speed155">تحدي السرعة · 60 ثانية</button><button class="big purple hidden" id="action155" data-t="action155">تحدي الأكشن</button><button class="big blue" id="online172" data-t="online155">تحدي أونلاين</button><p id="records155" class="hidden"></p></div></div>
   <div class="popup hidden" id="pChallenge155"><div class="card"><h2 id="challengeTitle155"></h2><p id="challengeResult155"></p><p id="challengeBest155"></p><button class="big green" id="challengeRetry155" data-t="replay">إعادة</button><button class="big blue" id="challengeHome155" data-t="home">الرئيسية</button></div></div>
+  <!-- VC185 store -->
+  <div class="screen hidden" id="sStore185">
+    <div class="topbar"><button class="ib" id="stBack185"><img src="assets/ui/back.png" alt=""></button><h2 id="stTitle185">المتجر</h2><span class="sp"></span></div>
+    <div class="st185coin pill"><img src="assets/el/coin.png" alt=""><b id="stCoins185">0</b></div>
+    <div class="st185tabs" id="stTabs185"><button type="button" data-tab="tools" class="on"></button><button type="button" data-tab="bundles"></button><button type="button" data-tab="coins"></button></div>
+    <div class="st185status hidden" id="stStatus185"></div>
+    <div class="st185list" id="stList185"></div>
+  </div>
   <!-- VC172 online challenge -->
   <div class="screen hidden" id="sOnline172">
     <div class="topbar"><button class="ib" id="onBack172"><img src="assets/ui/back.png" alt=""></button><h2 id="onTitle172">تحدي أونلاين</h2><span class="sp"></span></div>
@@ -193,6 +202,7 @@
 <script src="levels.js"></script>
 <script src="game.js"></script>
 <script src="wallet.js"></script>
+<script src="store.js"></script>
 <script src="online.js"></script>
 </body>
 </html>

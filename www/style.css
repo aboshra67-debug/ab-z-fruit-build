@@ -367,3 +367,33 @@ button{font-family:inherit;cursor:pointer;border:0;background:none;color:inherit
 .on180foot{position:sticky;bottom:-16px;margin:4px -12px -16px;padding:10px 12px 14px;background:linear-gradient(#ffe9b800,#ffe9b8 30%)}
 .on172status{box-shadow:none}
 #pOnConfirm183 .card p{margin:0;font-weight:800}
+
+/* VC185: store */
+#sStore185{background:linear-gradient(180deg,rgba(12,91,142,.10),rgba(13,65,29,.18)),url('assets/world/sky0.jpg') center/cover no-repeat;justify-content:flex-start;gap:6px}
+#sStore185 *{text-shadow:none!important}
+#sStore185 .topbar h2{color:#fff;font-size:clamp(22px,6.4vw,28px)}
+.st185coin{margin:0 auto 2px;box-shadow:none}
+.plus185{display:inline-grid;place-items:center;width:20px;height:20px;margin-inline-start:6px;border-radius:50%;background:#4cc92a;color:#fff;font-size:16px;line-height:1}
+#menuPill185{cursor:pointer}
+#btnStore185{margin-top:8px}
+.st185tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;width:min(92%,420px);margin:0 auto}
+.st185tabs button{background:#fff;border:2px solid #e8c37a;border-radius:16px;padding:9px 2px;font:800 clamp(14px,4vw,17px) inherit;font-family:inherit;color:#6a3a14}
+.st185tabs button.on{background:linear-gradient(#ffb23a,#e8651a);border-color:#fff2cf;color:#fff}
+.st185status{width:min(92%,420px);margin:0 auto;background:#fff7d6;border:2px solid #efaa40;border-radius:14px;padding:8px 10px;color:#7a4a28;font-weight:800;display:flex;gap:8px;justify-content:space-between;align-items:center}
+.st185status button{background:#4cc92a;color:#fff;border:0;border-radius:12px;padding:6px 12px;font:800 15px inherit;font-family:inherit}
+.st185list{width:min(92%,420px);margin:0 auto;flex:1 1 auto;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:7px;padding:2px 0 max(env(safe-area-inset-bottom),14px)}
+.st185list>*{flex:none}
+.st185row{display:flex;align-items:center;gap:9px;background:linear-gradient(#fffbea,#ffe9b8);border:3px solid #efaa40;border-radius:18px;box-shadow:0 2px 0 #b8742b;padding:8px 10px;color:#5a2d0c}
+.st185row .ic{width:44px;height:44px;object-fit:contain;flex:none}
+.st185row .tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.st185row b{font-size:clamp(15px,4.4vw,18px)}
+.st185row small{font-size:clamp(11px,3.2vw,13px);font-weight:700;color:#7a4a28}
+.st185row em{font-style:normal;font-size:12px;font-weight:900;color:#1a7a2a}
+.st185row .items{display:flex;flex-wrap:wrap;gap:6px}.st185row .items span{display:inline-flex;align-items:center;gap:2px;background:#fff;border:2px solid #e8c37a;border-radius:10px;padding:1px 6px;font-weight:900;font-size:14px}.st185row .items img{width:22px;height:22px;object-fit:contain}
+.st185row .save{color:#1a7a2a}.st185row s{color:#a03a1a}
+.st185row .buy{flex:none;display:flex;align-items:center;gap:4px;min-width:74px;justify-content:center;background:linear-gradient(#7cf03a,#2fae12);border:2px solid #fff2cf;border-radius:14px;padding:8px 10px;color:#fff;font:900 clamp(15px,4.4vw,18px) inherit;font-family:inherit;box-shadow:0 2px 0 #1b6e0b}
+.st185row .buy img{width:20px;height:20px}
+.st185row .buy.short{background:linear-gradient(#d9c8a8,#b9a47c);box-shadow:0 2px 0 #7a6a48}
+.st185row .buy.wait{opacity:.6}
+.st185row .buy.soon{background:#e9dfc6;color:#7a6a48;box-shadow:none}
+.st185note{margin:0;color:#fff;font-weight:800;font-size:13px;text-align:center;background:rgba(40,70,30,.55);border-radius:12px;padding:6px 8px}

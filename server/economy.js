@@ -13,6 +13,24 @@ const LIMITS = {
 };
 const SOURCES_CLIENT = new Set(['play', 'spend']);       // what an offline game may report before the store exists
 
+
+/* ---- store catalog (owner-approved reference values, adjustable here or through CATALOG_JSON) ---- */
+const TOOLS = { hand: 25, blast: 50, swap: 50, cut: 50, magnet: 100, freeze: 100, shuffle: 150 };
+const BUNDLES = {
+  hand10: { items: { hand: 10 }, price: 200 }, blast10: { items: { blast: 10 }, price: 400 }, cut10: { items: { cut: 10 }, price: 400 },
+  swap10: { items: { swap: 10 }, price: 400 }, magnet10: { items: { magnet: 10 }, price: 800 }, freeze10: { items: { freeze: 10 }, price: 800 },
+  rescue: { items: { blast: 5, cut: 5, swap: 5 }, price: 600 }, pro: { items: { blast: 10, cut: 10, swap: 10, magnet: 10 }, price: 2000 }
+};
+const PACKS = [ // coin packs sold through Google Play Billing (not connected yet): amounts only, prices come from Play
+  { id: 'starter', coins: 2000 }, { id: 'bronze', coins: 5000 }, { id: 'silver', coins: 12000 }, { id: 'gold', coins: 35000 }, { id: 'diamond', coins: 80000 }, { id: 'royal', coins: 200000 }];
+let CAT = { tools: TOOLS, bundles: BUNDLES, packs: PACKS };
+try { if (process.env.CATALOG_JSON) CAT = Object.assign(CAT, JSON.parse(process.env.CATALOG_JSON)); } catch (e) { console.error('CATALOG_JSON ignored', e.message); }
+function bundleWorth(b) { let n = 0; for (const k of Object.keys(b.items)) n += (CAT.tools[k] || 0) * b.items[k]; return n; }
+function shopView() {
+  const bundles = {}; for (const k of Object.keys(CAT.bundles)) { const b = CAT.bundles[k]; bundles[k] = { items: b.items, price: b.price, worth: bundleWorth(b) }; }
+  return { tools: CAT.tools, bundles, packs: CAT.packs.map(p => ({ id: p.id, coins: p.coins, available: false })) };
+}
+
 function create(wallets, dataDir, save) {
   const ledgerFile = path.join(dataDir, 'ledger.jsonl');
   function acct(id, startCoins) {
@@ -101,6 +119,35 @@ function create(wallets, dataDir, save) {
     save();
     return { ok: true, inv: w.inv };
   }
-  return { LIMITS, acct, change, syncOps, migrate, mergeProgress, invChange };
+
+  /** buy a store item with coins: debit and inventory change happen together or not at all; the same txid never applies twice. */
+  function buy(id, w, item, txid) {
+    if (typeof txid !== 'string' || !/^[A-Za-z0-9_-]{8,64}$/.test(txid)) return { ok: false, why: 'bad_tx' };
+    const key = 'b:' + txid;
+    if (w.tx.includes(key)) return { ok: true, dup: true, balance: w.coins, inv: w.inv };
+    let price, items;
+    const m = /^(tool|bundle):([a-z0-9]{2,12})$/.exec(String(item));
+    if (!m) return { ok: false, why: 'bad_item' };
+    if (m[1] === 'tool') { if (!Object.prototype.hasOwnProperty.call(CAT.tools, m[2])) return { ok: false, why: 'bad_item' }; price = CAT.tools[m[2]]; items = { [m[2]]: 1 }; }
+    else { if (!Object.prototype.hasOwnProperty.call(CAT.bundles, m[2])) return { ok: false, why: 'bad_item' }; price = CAT.bundles[m[2]].price; items = CAT.bundles[m[2]].items; }
+    if (w.coins < price) return { ok: false, why: 'insufficient', balance: w.coins, price };
+    w.coins -= price;
+    for (const k of Object.keys(items)) w.inv[k] = (w.inv[k] || 0) + items[k];
+    w.tx.push(key); w.tx.push(txid); if (w.tx.length > LIMITS.txidMemory) w.tx.splice(0, w.tx.length - LIMITS.txidMemory);
+    record(id, w, { txid, delta: -price, src: 'buy:' + m[1] + ':' + m[2] });
+    save();
+    return { ok: true, balance: w.coins, inv: w.inv, price };
+  }
+  /** the first use of each tool is free once per account: grants one unit the first time it is asked for. */
+  function intro(id, w, tool) {
+    if (!Object.prototype.hasOwnProperty.call(CAT.tools, tool)) return { ok: false, why: 'bad_tool' };
+    const g = w.intro || (w.intro = {});
+    if (g[tool]) return { ok: true, already: true, inv: w.inv };
+    g[tool] = Date.now(); w.inv[tool] = (w.inv[tool] || 0) + 1;
+    record(id, w, { txid: 'intro-' + tool, delta: 0, src: 'intro:' + tool });
+    save();
+    return { ok: true, inv: w.inv };
+  }
+  return { LIMITS, acct, change, syncOps, migrate, mergeProgress, invChange, buy, intro, shopView };
 }
 module.exports = { create, LIMITS };

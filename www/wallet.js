@@ -9,7 +9,9 @@
   var URL = window.ZF_ONLINE_URL || LS.get('zf_online_url') || 'wss://challenge-server-production-31308fc7.up.railway.app';
   var st = { last: null, pend: [], mig: false, prog: '' };
   try { var s0 = JSON.parse(LS.get(KEY) || '{}'); if (s0 && typeof s0 === 'object') { if (typeof s0.last === 'number') st.last = s0.last; if (Array.isArray(s0.pend)) st.pend = s0.pend.filter(function (o) { return o && typeof o.id === 'string' && isFinite(o.d); }).slice(-2000); st.mig = !!s0.mig; st.prog = String(s0.prog || ''); } } catch (e) { }
-  var ws = null, up = false, applying = false, timer = null, idle = null, retry = 0, busy = false, inv = null;
+  var ws = null, up = false, applying = false, timer = null, idle = null, retry = 0, busy = false, inv = null, calls = [];
+  try { inv = JSON.parse(LS.get(KEY + 'inv') || 'null'); } catch (e) { inv = null; }
+  function setInv(i) { if (i && typeof i === 'object') { inv = i; LS.set(KEY + 'inv', JSON.stringify(i)); } }
   function store() { LS.set(KEY, JSON.stringify(st)); }
   function api() { return window.ZF && window.ZF.wallet184; }
   function uid() { var a = new Uint8Array(9); try { crypto.getRandomValues(a); } catch (e) { for (var i = 0; i < 9; i++) a[i] = Math.floor(Math.random() * 256); } return 'o' + Array.prototype.map.call(a, function (b) { return ('0' + b.toString(16)).slice(-2); }).join(''); }
@@ -36,7 +38,7 @@
 
   function run() {
     if (busy) return;
-    if (st.mig && !st.pend.length && !progChanged()) return;
+    if (st.mig && !st.pend.length && !progChanged() && !calls.length) return;
     if (up && ws && ws.readyState === 1) return step();
     if (!window.WebSocket) return;
     busy = true;
@@ -48,6 +50,7 @@
       if (m.t === 'welcome') { up = true; busy = false; retry = 0; step(); }
       else if (m.t === 'migrated') onMigrated(m);
       else if (m.t === 'synced') onSynced(m);
+      else if (m.t === 'shop' || m.t === 'bought' || m.t === 'introduced' || (m.t === 'error' && m.txid)) onCall(m);
       else if (m.t === 'error' && (m.code === 'rate' || m.code === 'bad_device')) { busy = false; }
     };
     ws.onclose = function () { if (mine !== ws) return; up = false; busy = false; ws = null; if (!st.mig || st.pend.length) fail(); };
@@ -63,27 +66,45 @@
       send({ t: 'migrate', coins: a.get(), def149: iv.def149, free133: iv.free133, progress: p });
       st.pend = []; st.last = a.get(); store(); return;
     }
+    if (!st.pend.length && calls.length) return flushCalls();
     var ops = st.pend.slice(0, 100), p2 = progress();
     send({ t: 'sync', ops: ops.map(function (o) { return { id: o.id, d: o.d, src: o.src, t: o.t }; }), progress: p2 });
     st.sentProg = JSON.stringify(p2);
     closeSoon();
   }
   function onMigrated(m) {
-    st.mig = true; st.prog = JSON.stringify(progress()); inv = m.inv || null; store();
+    st.mig = true; st.prog = JSON.stringify(progress()); setInv(m.inv); store();
     if (typeof m.coins === 'number') setLocal(m.coins + pendSum());
+    if (calls.length) step();
     closeSoon();
   }
   function onSynced(m) {
     var done = {}; (m.applied || []).forEach(function (i) { done[i] = 1; }); (m.rejected || []).forEach(function (r) { done[r.id] = 1; });
     st.pend = st.pend.filter(function (o) { return !done[o.id]; });
     if (st.sentProg) { st.prog = st.sentProg; st.sentProg = ''; }
-    inv = m.inv || inv; store();
+    setInv(m.inv); store();
     if (typeof m.coins === 'number') setLocal(m.coins + pendSum());
-    if (st.pend.length) later(500);
+    if (st.pend.length) later(500); else if (calls.length) flushCalls();
     closeSoon();
   }
 
-  window.ZFWallet = { changed: changed, server: server, start: function () { later(300); }, state: function () { return { mig: st.mig, pend: st.pend.length, last: st.last, inv: inv }; }, _flush: run };
+  /* store calls: the pending coin operations are synced first, then the request is sent; the server answers with the balance */
+  function flushCalls() { calls.forEach(function (c) { if (!c.sent) { c.sent = true; send(c.msg); } }); closeSoon(); }
+  function onCall(m) {
+    if (typeof m.coins === 'number') setLocal(m.coins + pendSum());
+    if (m.inv) setInv(m.inv);
+    for (var i = 0; i < calls.length; i++) {
+      var c = calls[i]; if (!c.sent) continue;
+      var hit = (m.t === 'shop' && c.msg.t === 'shop') || (m.t === 'introduced' && c.msg.t === 'intro' && c.msg.tool === m.tool) || ((m.t === 'bought' || m.t === 'error') && c.msg.t === 'buy' && c.msg.txid === m.txid);
+      if (hit) { calls.splice(i, 1); clearTimeout(c.to); try { c.cb(m); } catch (e) { } return; }
+    }
+  }
+  function call(msg, cb) {
+    var c = { msg: msg, cb: cb, sent: false }; calls.push(c);
+    c.to = setTimeout(function () { var i = calls.indexOf(c); if (i >= 0) { calls.splice(i, 1); cb({ t: 'error', code: 'offline' }); } }, 12000);
+    if (up && ws && ws.readyState === 1 && !st.pend.length) flushCalls(); else if (up && ws && ws.readyState === 1) step(); else { retry = 0; clearTimeout(timer); timer = null; run(); }
+  }
+  window.ZFWallet = { call: call, inv: function () { return inv || {}; }, changed: changed, server: server, start: function () { later(300); }, state: function () { return { mig: st.mig, pend: st.pend.length, last: st.last, inv: inv }; }, _flush: run };
   window.addEventListener('online', function () { retry = 0; later(1000); });
   window.addEventListener('load', function () { setTimeout(function () { var a = api(); if (a && st.last === null) { st.last = a.get(); store(); } run(); }, 4000); });
 })();
