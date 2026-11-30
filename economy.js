@@ -27,13 +27,19 @@ const PACKS = [ // coin packs sold through Google Play Billing (not connected ye
 const ADS = { store: +(process.env.AD_STORE_COINS || 100), winMax: 25, need: { hand: 1, blast: 1, swap: 1, cut: 1, magnet: 1, freeze: 1, shuffle: 2 }, perHour: 40, dev: process.env.ADS_DEV_UNVERIFIED === '1' };
 let CAT = { tools: TOOLS, bundles: BUNDLES, packs: PACKS };
 try { if (process.env.CATALOG_JSON) CAT = Object.assign(CAT, JSON.parse(process.env.CATALOG_JSON)); } catch (e) { console.error('CATALOG_JSON ignored', e.message); }
-function bundleWorth(b) { let n = 0; for (const k of Object.keys(b.items)) n += (CAT.tools[k] || 0) * b.items[k]; return n; }
+let OWNER = {};
+function setOwnerConfig(c) { OWNER = c || {}; }
+function discount() { return OWNER.offerEnd > Date.now() ? (OWNER.discount || 0) : 0; }
+function priceOf(kind,k) { const base=kind==='tool' ? (OWNER.tools?.[k] ?? CAT.tools[k]) : CAT.bundles[k].price; return Math.max(1,Math.round(base*(100-discount())/100)); }
+function bundleWorth(b) { let n = 0; for (const k of Object.keys(b.items)) n += (priceOf("tool", k) || 0) * b.items[k]; return n; }
 function shopView() {
-  const bundles = {}; for (const k of Object.keys(CAT.bundles)) { const b = CAT.bundles[k]; bundles[k] = { items: b.items, price: b.price, worth: bundleWorth(b) }; }
-  return { ads: { on: process.env.ADS_ENABLED !== '0', store: ADS.store, need: ADS.need }, tools: CAT.tools, bundles, packs: CAT.packs.map(p => ({ id: p.id, coins: p.coins, available: false })) };
+  const bundles = {}; for (const k of Object.keys(CAT.bundles)) { const b = CAT.bundles[k]; bundles[k] = { items: b.items, price: priceOf("bundle", k), worth: bundleWorth(b) }; }
+  return { ads: { on: process.env.ADS_ENABLED !== '0' && OWNER.adsOn !== false, store: OWNER.adCoins ?? ADS.store, need: ADS.need }, tools: Object.fromEntries(Object.keys(CAT.tools).map(k=>[k,priceOf("tool",k)])), bundles, offer: discount() ? {title:OWNER.offerTitle,percent:discount(),end:OWNER.offerEnd}:null, packs: CAT.packs.map(p => ({ id: p.id, coins: OWNER.packCoins?.[p.id] ?? p.coins, available: false })) };
 }
 
-function create(wallets, dataDir, save) {
+function create(wallets, dataDir, save, storage = null) {
+  const seen=(id,w,k)=>storage ? storage.seen(id,k) || w.tx.includes(k) : w.tx.includes(k);
+  const remember=(id,w,k)=>{if(storage)storage.remember(id,k);w.tx.push(k);};
   const ledgerFile = path.join(dataDir, 'ledger.jsonl');
   function acct(id, startCoins) {
     let w = wallets[id];
@@ -45,7 +51,7 @@ function create(wallets, dataDir, save) {
   }
   function record(id, w, e) {
     const row = { id: e.txid, a: id.slice(0, 8), d: e.delta, b: w.coins, s: e.src, ts: Date.now() };
-    try { fs.appendFileSync(ledgerFile, JSON.stringify(row) + '\n'); } catch (err) { console.error('ledger write failed', err.message); }
+    if(storage)storage.record(id,row);else try { fs.appendFileSync(ledgerFile, JSON.stringify(row) + '\n'); } catch (err) { console.error('ledger write failed', err.message); }
     w.log.push({ id: e.txid, d: e.delta, s: e.src, ts: row.ts, b: w.coins });
     if (w.log.length > LIMITS.logKeep) w.log.splice(0, w.log.length - LIMITS.logKeep);
   }
@@ -54,10 +60,10 @@ function create(wallets, dataDir, save) {
     delta = Math.trunc(delta);
     if (!Number.isFinite(delta)) return { ok: false, why: 'bad_amount' };
     txid = txid || ('s' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8));
-    if (w.tx.includes(txid)) return { ok: true, dup: true, balance: w.coins };
+    if (seen(id,w,txid)) return { ok: true, dup: true, balance: w.coins };
     if (delta < 0 && w.coins + delta < 0) return { ok: false, why: 'insufficient', balance: w.coins };
     w.coins += delta;
-    w.tx.push(txid); if (w.tx.length > LIMITS.txidMemory) w.tx.splice(0, w.tx.length - LIMITS.txidMemory);
+    remember(id,w,txid); if (w.tx.length > LIMITS.txidMemory) w.tx.splice(0, w.tx.length - LIMITS.txidMemory);
     record(id, w, { txid, delta, src });
     save();
     return { ok: true, balance: w.coins };
@@ -70,16 +76,16 @@ function create(wallets, dataDir, save) {
       const txid = op && typeof op.id === 'string' && /^[A-Za-z0-9_-]{8,64}$/.test(op.id) ? op.id : null;
       const d = op ? Math.trunc(+op.d) : NaN;
       if (!txid || !Number.isFinite(d) || d === 0 || !SOURCES_CLIENT.has(op.src)) { if (txid) rejected.push({ id: txid, why: 'bad_op' }); continue; }
-      if (w.tx.includes(txid)) { applied.push(txid); continue; }
+      if (seen(id,w,txid)) { applied.push(txid); continue; }
       if (d > 0) { // earnings are capped per hour of play; the hour is the operation's own (clamped) time so a long offline stretch can sync
         const now = Date.now(), t = Math.min(now, Math.max(now - 30 * 864e5, Math.trunc(+op.t) || now)), hb = String(Math.floor(t / 3600e3));
         const eh = w.earnHrs || (w.earnHrs = {});
-        if (d > LIMITS.earnPerOp || (eh[hb] || 0) + d > LIMITS.earnPerHour) { w.tx.push(txid); rejected.push({ id: txid, why: 'earn_cap' }); continue; }
+        if (d > LIMITS.earnPerOp || (eh[hb] || 0) + d > LIMITS.earnPerHour) { remember(id,w,txid); rejected.push({ id: txid, why: 'earn_cap' }); continue; }
         eh[hb] = (eh[hb] || 0) + d;
         const keys = Object.keys(eh); if (keys.length > 800) for (const k of keys.sort().slice(0, keys.length - 720)) delete eh[k];
       }
       const r = change(id, w, d, d > 0 ? 'play' : 'spend', txid);
-      if (r.ok) applied.push(txid); else { w.tx.push(txid); rejected.push({ id: txid, why: r.why }); }
+      if (r.ok) applied.push(txid); else { remember(id,w,txid); rejected.push({ id: txid, why: r.why }); }
     }
     save();
     return { applied, rejected };
@@ -113,30 +119,31 @@ function create(wallets, dataDir, save) {
   function invChange(id, w, tool, delta, txid) {
     if (!/^[a-z0-9_]{2,24}$/.test(tool)) return { ok: false, why: 'bad_tool' };
     delta = Math.trunc(delta); if (!Number.isFinite(delta) || delta === 0) return { ok: false, why: 'bad_amount' };
-    const key = 'i:' + txid; if (txid && w.tx.includes(key)) return { ok: true, dup: true, inv: w.inv };
+    const key = 'i:' + txid; if (txid && seen(id,w,key)) return { ok: true, dup: true, inv: w.inv };
     const have = w.inv[tool] || 0;
     if (have + delta < 0) return { ok: false, why: 'no_stock' };
     w.inv[tool] = have + delta; if (!w.inv[tool]) delete w.inv[tool];
-    if (txid) { w.tx.push(key); if (w.tx.length > LIMITS.txidMemory) w.tx.shift(); }
+    if (txid) { remember(id,w,key); if (w.tx.length > LIMITS.txidMemory) w.tx.shift(); }
     record(id, w, { txid: txid || 'i', delta: 0, src: 'inv:' + tool + (delta > 0 ? '+' : '') + delta });
     save();
     return { ok: true, inv: w.inv };
   }
 
   /** buy a store item with coins: debit and inventory change happen together or not at all; the same txid never applies twice. */
-  function buy(id, w, item, txid) {
+  function buy(id, w, item, txid, quote) {
     if (typeof txid !== 'string' || !/^[A-Za-z0-9_-]{8,64}$/.test(txid)) return { ok: false, why: 'bad_tx' };
     const key = 'b:' + txid;
-    if (w.tx.includes(key)) return { ok: true, dup: true, balance: w.coins, inv: w.inv };
+    if (seen(id,w,key)) return { ok: true, dup: true, balance: w.coins, inv: w.inv };
     let price, items;
     const m = /^(tool|bundle):([a-z0-9]{2,12})$/.exec(String(item));
     if (!m) return { ok: false, why: 'bad_item' };
-    if (m[1] === 'tool') { if (!Object.prototype.hasOwnProperty.call(CAT.tools, m[2])) return { ok: false, why: 'bad_item' }; price = CAT.tools[m[2]]; items = { [m[2]]: 1 }; }
-    else { if (!Object.prototype.hasOwnProperty.call(CAT.bundles, m[2])) return { ok: false, why: 'bad_item' }; price = CAT.bundles[m[2]].price; items = CAT.bundles[m[2]].items; }
+    if (m[1] === 'tool') { if (!Object.prototype.hasOwnProperty.call(CAT.tools, m[2])) return { ok: false, why: 'bad_item' }; price = priceOf("tool",m[2]); items = { [m[2]]: 1 }; }
+    else { if (!Object.prototype.hasOwnProperty.call(CAT.bundles, m[2])) return { ok: false, why: 'bad_item' }; price = priceOf("bundle",m[2]); items = CAT.bundles[m[2]].items; }
+    if (quote !== undefined && quote !== price) return {ok:false,why:'price_changed',price};
     if (w.coins < price) return { ok: false, why: 'insufficient', balance: w.coins, price };
     w.coins -= price;
     for (const k of Object.keys(items)) w.inv[k] = (w.inv[k] || 0) + items[k];
-    w.tx.push(key); w.tx.push(txid); if (w.tx.length > LIMITS.txidMemory) w.tx.splice(0, w.tx.length - LIMITS.txidMemory);
+    remember(id,w,key); remember(id,w,txid); if (w.tx.length > LIMITS.txidMemory) w.tx.splice(0, w.tx.length - LIMITS.txidMemory);
     record(id, w, { txid, delta: -price, src: 'buy:' + m[1] + ':' + m[2] });
     save();
     return { ok: true, balance: w.coins, inv: w.inv, price };
@@ -157,7 +164,7 @@ function create(wallets, dataDir, save) {
       const txid = op && typeof op.id === 'string' && /^[A-Za-z0-9_-]{8,64}$/.test(op.id) ? op.id : null; if (!txid) continue;
       if (!op.tool || !Object.prototype.hasOwnProperty.call(CAT.tools, String(op.tool))) { rejected.push({ id: txid, why: 'bad_tool' }); continue; }
       const r = invChange(id, w, String(op.tool), -1, txid);
-      if (r.ok) applied.push(txid); else { w.tx.push('i:' + txid); rejected.push({ id: txid, why: r.why }); }
+      if (r.ok) applied.push(txid); else { remember(id,w,'i:' + txid); rejected.push({ id: txid, why: r.why }); }
     }
     save();
     return { applied, rejected };
@@ -165,19 +172,20 @@ function create(wallets, dataDir, save) {
 
   /* ---- daily gifts (UTC day, server clock) ---- */
   const GIFTS = [{ c: 50 }, { c: 100 }, { c: 150 }, { c: 200 }, { c: 250 }, { c: 300 }, { c: 500, inv: { blast: 1 } }];
+  const giftRewards = () => GIFTS.map((g,i)=>({...g,c:OWNER.gifts?.[i] ?? g.c}));
   const utcDay = now => Math.floor(now / 864e5);
   function giftView(w, now) {
     const d = utcDay(now), g = w.gift || { last: -1, day: 0 };
     const claimed = g.last === d;
     const day = claimed ? g.day : (g.last === d - 1 ? g.day % 7 + 1 : 1);
-    return { day, claimed, dbl: claimed && !!w.gift && w.gift.dbl === d, rewards: GIFTS, nextIn: Math.max(0, Math.ceil(((d + 1) * 864e5 - now) / 1000)), streakBroken: !claimed && g.last >= 0 && g.last < d - 1 };
+    return { day, claimed, dbl: claimed && !!w.gift && w.gift.dbl === d, rewards: giftRewards(), nextIn: Math.max(0, Math.ceil(((d + 1) * 864e5 - now) / 1000)), streakBroken: !claimed && g.last >= 0 && g.last < d - 1 };
   }
   function giftClaim(id, w, now) {
     const v = giftView(w, now); if (v.claimed) return { ok: false, why: 'already' };
-    const d = utcDay(now), r = GIFTS[v.day - 1];
+    const d = utcDay(now), r = giftRewards()[v.day - 1];
     change(id, w, r.c, 'gift', 'gift-' + d);
     if (r.inv) for (const k of Object.keys(r.inv)) w.inv[k] = (w.inv[k] || 0) + r.inv[k];
-    w.gift = { last: d, day: v.day }; save();
+    w.gift = { last: d, day: v.day, coins: r.c }; save();
     return { ok: true, day: v.day, reward: r };
   }
 
@@ -197,9 +205,9 @@ function create(wallets, dataDir, save) {
     for (const e of evs.slice(0, 60)) {
       const nid = e && typeof e.id === 'string' && /^[A-Za-z0-9_-]{8,64}$/.test(e.id) ? e.id : null; if (!nid) continue;
       acked.push(nid);
-      if (m.seen.includes(nid) || (w.tx && w.tx.includes('e:' + nid))) continue;
+      if (m.seen.includes(nid) || (w.tx && seen(id,w,'e:' + nid))) continue;
       m.seen.push(nid); if (m.seen.length > 400) m.seen.shift();
-      w.tx.push('e:' + nid); if (w.tx.length > LIMITS.txidMemory) w.tx.splice(0, w.tx.length - LIMITS.txidMemory);
+      remember(id,w,'e:' + nid); if (w.tx.length > LIMITS.txidMemory) w.tx.splice(0, w.tx.length - LIMITS.txidMemory);
       if (e.k === 'win') { if (m.wins >= 200) continue; m.wins++; m.streak++; m.best = Math.max(m.best, m.streak); if (!e.h) m.nohelp++; }
       else if (e.k === 'lose') m.streak = 0;
     }
@@ -208,9 +216,9 @@ function create(wallets, dataDir, save) {
   }
   function missionView(w, now) {
     const m = mday(w, now), pv = { wins: m.wins, streak: m.best, nohelp: m.nohelp };
-    const list = MISSIONS.map(x => { const p = Math.min(x.target, pv[x.kind]); return { id: x.id, target: x.target, progress: p, reward: x.reward, claimed: !!m.claimed[x.id], claimable: p >= x.target && !m.claimed[x.id] }; });
+    const list = MISSIONS.map(x => { const p = Math.min(x.target, pv[x.kind]); return { id: x.id, target: x.target, progress: p, reward: OWNER.missionRewards?.[x.id] ?? x.reward, claimed: !!m.claimed[x.id], claimable: p >= x.target && !m.claimed[x.id] }; });
     const allDone = list.every(x => x.claimed);
-    return { day: m.d, list, all: { reward: ALL_REWARD, claimed: !!m.claimed.all, claimable: allDone && !m.claimed.all }, nextIn: Math.max(0, Math.ceil(((m.d + 1) * 864e5 - now) / 1000)) };
+    return { day: m.d, list, all: { reward: OWNER.missionRewards?.all ?? ALL_REWARD, claimed: !!m.claimed.all, claimable: allDone && !m.claimed.all }, nextIn: Math.max(0, Math.ceil(((m.d + 1) * 864e5 - now) / 1000)) };
   }
   function missionClaim(id, w, mid, now) {
     const v = missionView(w, now), m = w.m;
@@ -225,16 +233,17 @@ function create(wallets, dataDir, save) {
   /* ---- rewarded ads (stage 5): a reward is granted once, only after Google's server-side verification reached us ---- */
   function adState(w) { if (!w.ad) w.ad = { pend: {}, prog: {}, done: [], win: [], hr: [] }; return w.ad; }
   function adBegin(id, w, kind, ref, amt, now) {
+    if (OWNER.adsOn === false) return {ok:false,why:'ads_off'};
     const a = adState(w); kind = String(kind || '');
     for (const n of Object.keys(a.pend)) if (now - a.pend[n].t > 30 * 60e3) delete a.pend[n];
     a.hr = a.hr.filter(t => now - t < 3600e3); if (a.hr.length >= ADS.perHour) return { ok: false, why: 'ad_rate' };
     const p = { k: kind, t: now, v: 0 };
-    if (kind === 'store') { /* 100 coins */ }
+    if (kind === 'store') { p.amt = OWNER.adCoins ?? ADS.store; }
     else if (kind.startsWith('tool:')) { const t = kind.slice(5); if (!Object.prototype.hasOwnProperty.call(ADS.need, t) || !Object.prototype.hasOwnProperty.call(CAT.tools, t)) return { ok: false, why: 'bad_tool' }; }
     else if (kind === 'gift') { const d = utcDay(now); if (!w.gift || w.gift.last !== d) return { ok: false, why: 'gift_not_claimed' }; if (w.gift.dbl === d) return { ok: false, why: 'ad_used' }; }
     else if (kind === 'win') {
       const r = /^[A-Za-z0-9_-]{8,64}$/.test(String(ref || '')) ? String(ref) : null; if (!r) return { ok: false, why: 'bad_ref' };
-      if (a.win.includes(r)) return { ok: false, why: 'ad_used' };
+      if (a.win.includes(r)||(storage&&storage.seen(id,'adwin:'+r))) return { ok: false, why: 'ad_used' };
       p.ref = r; p.amt = Math.max(1, Math.min(ADS.winMax, Math.trunc(+amt) || 0));
     } else return { ok: false, why: 'bad_kind' };
     if (Object.keys(a.pend).length >= 8) { const o = Object.keys(a.pend).sort((x, y) => a.pend[x].t - a.pend[y].t)[0]; delete a.pend[o]; }
@@ -249,21 +258,21 @@ function create(wallets, dataDir, save) {
   }
   function adClaim(id, w, nonce, now) {
     const a = adState(w); nonce = String(nonce || '');
-    if (a.done.includes(nonce)) return { ok: true, dup: true };
+    if (a.done.includes(nonce)||(storage&&storage.seen(id,'adnonce:'+nonce))) return { ok: true, dup: true };
     const p = a.pend[nonce]; if (!p) return { ok: false, why: 'unknown' };
     if (!p.v && !ADS.dev) return { ok: false, why: 'pending' };
     const out = { ok: true, kind: p.k };
-    if (p.k === 'store') { change(id, w, ADS.store, 'ad', 'ad-' + nonce); out.gain = ADS.store; }
+    if (p.k === 'store') { const gain=p.amt ?? ADS.store; change(id, w, gain, 'ad', 'ad-' + nonce); out.gain = gain; }
     else if (p.k.startsWith('tool:')) {
       const t = p.k.slice(5), need = ADS.need[t]; a.prog[t] = (a.prog[t] || 0) + 1; out.tool = t; out.need = need;
       if (a.prog[t] >= need) { a.prog[t] = 0; invChange(id, w, t, 1, 'ad-' + nonce); out.granted = true; } else { out.granted = false; out.progress = a.prog[t]; }
     }
-    else if (p.k === 'gift') { const d = utcDay(now); if (!w.gift || w.gift.last !== d || w.gift.dbl === d) return { ok: false, why: 'ad_used' }; const c = GIFTS[w.gift.day - 1].c; change(id, w, c, 'ad', 'ad-' + nonce); w.gift.dbl = d; out.gain = c; }
-    else if (p.k === 'win') { if (a.win.includes(p.ref)) return { ok: false, why: 'ad_used' }; change(id, w, p.amt, 'ad', 'ad-' + nonce); a.win.push(p.ref); if (a.win.length > 200) a.win.shift(); out.gain = p.amt; }
-    delete a.pend[nonce]; a.done.push(nonce); if (a.done.length > 200) a.done.shift(); save();
+    else if (p.k === 'gift') { const d = utcDay(now); if (!w.gift || w.gift.last !== d || w.gift.dbl === d) return { ok: false, why: 'ad_used' }; const c = w.gift.coins ?? GIFTS[w.gift.day - 1].c; change(id, w, c, 'ad', 'ad-' + nonce); w.gift.dbl = d; out.gain = c; }
+    else if (p.k === 'win') { if (a.win.includes(p.ref)||(storage&&storage.seen(id,'adwin:'+p.ref))) return { ok: false, why: 'ad_used' }; change(id, w, p.amt, 'ad', 'ad-' + nonce); a.win.push(p.ref); if(storage)storage.remember(id,'adwin:'+p.ref); if (a.win.length > 200) a.win.shift(); out.gain = p.amt; }
+    delete a.pend[nonce]; if(storage)storage.remember(id,'adnonce:'+nonce); a.done.push(nonce); if (a.done.length > 200) a.done.shift(); save();
     return out;
   }
   function adStatus(w) { const a = adState(w); return { prog: a.prog }; }
-  return { ADS, adBegin, adVerified, adClaim, adStatus, LIMITS, acct, change, syncOps, migrate, mergeProgress, invChange, buy, intro, useOps, giftView, giftClaim, levelEvents, missionView, missionClaim, shopView };
+  return { setOwnerConfig, ADS, adBegin, adVerified, adClaim, adStatus, LIMITS, acct, change, syncOps, migrate, mergeProgress, invChange, buy, intro, useOps, giftView, giftClaim, levelEvents, missionView, missionClaim, shopView };
 }
 module.exports = { create, LIMITS };
