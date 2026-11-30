@@ -1,0 +1,17 @@
+name: P5 owner login security tests
+on:
+  push:
+    branches: [preview/vc195-p5-owner-login]
+  pull_request:
+    branches: [preview/vc195-p4-owner]
+permissions:
+  contents: read
+jobs:
+  auth:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --check preview-start195.js && node --check owner195-ui.js && node test/preview-login195.test.js
