@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- VC193: Google's official TEST ids. Replace both with the real AdMob ids before publishing. -->
-    <string name="admob_app_id" translatable="false">ca-app-pub-3940256099942544~3347511713</string>
-    <string name="admob_rewarded_unit" translatable="false">ca-app-pub-3940256099942544/5224354917</string>
+    <!-- VC193: AB Software AdMob ids (account created Nov 2026). Google test ids: app ca-app-pub-3940256099942544~3347511713, rewarded ca-app-pub-3940256099942544/5224354917. -->
+    <string name="admob_app_id" translatable="false">ca-app-pub-8750016427070552~3638657713</string>
+    <string name="admob_rewarded_unit" translatable="false">ca-app-pub-8750016427070552/1692693212</string>
 </resources>

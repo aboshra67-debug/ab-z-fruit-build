@@ -13,7 +13,7 @@
         android:hardwareAccelerated="true"
         android:theme="@style/AppTheme">
 
-        <!-- AdMob app id (res/values/ads.xml). The default is Google's TEST app id. -->
+        <!-- AdMob app id (res/values/ads.xml). Real AB Software app id. -->
         <meta-data android:name="com.google.android.gms.ads.APPLICATION_ID" android:value="@string/admob_app_id" />
 
         <activity
