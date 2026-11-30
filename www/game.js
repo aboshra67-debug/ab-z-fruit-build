@@ -1564,7 +1564,7 @@
 
   /* ---------------- UI wiring ---------------- */
   function show(id) { ['sSplash', 'sMenu', 'sLevels','sModes155','sOnline172'].forEach(function (s) { $(s).classList.toggle('hidden', s !== id); }); screen = id; $('hud').classList.add('hidden'); }
-  function updateCoins() { $('coinsTxt').textContent = save.coins; $('menuCoins').textContent = save.coins; }
+  function updateCoins() { $('coinsTxt').textContent = save.coins; $('menuCoins').textContent = save.coins; if (window.ZFWallet) ZFWallet.changed(save.coins); }
   function totalStars() { var s = 0; for (var k in save.stars) s += save.stars[k]; return s; }
   function updateCounter() { var c = G ? Math.max(0, G.remaining) : 0; if ($('cntTxt').textContent != c) $('cntTxt').textContent = c; }
   function bumpCounter() { var el = $('counter'); el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); updateCounter(); }
@@ -1693,6 +1693,8 @@
       if (mode === 'play') { if (G && G.state === 'play') { G.state = 'paused'; $('pPause').classList.remove('hidden'); } return 'ok'; }
       return 'exit';
     },
+    // VC184: wallet sync access (balance, local tools and progress for the account backup)
+    wallet184: { get: function () { return save.coins; }, set: function (v) { save.coins = v; persist(); updateCoins(); }, inv: function () { return { def149: save.def149, free133: save.free133 || 0 }; }, progress: function () { return { unlocked: save.unlocked, stars: save.stars }; } },
     // test helpers
     get G() { return G; }, isVisible: function(e){return !!G && visibleFruit(G,e);}, scare: scareBird, start: startLevel, release: releaseFruit, save: save, menu: showMenu,
     advance: function (sec) { var n = Math.round(sec * 60); for (var i = 0; i < n; i++) update(1 / 60); },

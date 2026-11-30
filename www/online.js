@@ -208,6 +208,7 @@
     var k = 'e_' + m.code; var s = STR.ar[k] ? T(k, { fee: m.fee || fee }) : T('e_other'); return s;
   }
   function onMsg(m) {
+    if (typeof m.coins === 'number' && window.ZFWallet) ZFWallet.server(m.coins);
     switch (m.t) {
       case 'hi': fee = m.fee || fee; cfgInfo = m; serverProto = m.proto || 1; speedMin = m.speedCountMin || 50; break;
       case 'welcome': coins = m.coins; fee = m.fee || fee; mePub = m.pub || mePub; if (m.prices) prices = m.prices; renderCoins(); applyTexts(); break;

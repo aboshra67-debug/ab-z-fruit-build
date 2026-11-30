@@ -45,18 +45,16 @@ function saveWallets(now) {
 function writeWallets() {
   try { const tmp = walletFile + '.tmp'; fs.writeFileSync(tmp, JSON.stringify(wallets)); fs.renameSync(tmp, walletFile); } catch (e) { console.error('wallet save failed', e.message); }
 }
-function wallet(id) {
-  if (!wallets[id]) wallets[id] = { coins: CFG.startCoins, created: Date.now() };
-  return wallets[id];
-}
-function addCoins(id, n) { const w = wallet(id); w.coins = Math.max(0, w.coins + n); saveWallets(); return w.coins; }
+const economy = require('./economy').create(wallets, CFG.dataDir, () => saveWallets());
+function wallet(id) { return economy.acct(id, CFG.startCoins); }
+function addCoins(id, n, src) { const w = wallet(id); const r = economy.change(id, w, n, src || 'challenge'); if (!r.ok) { w.coins = Math.max(0, w.coins + n); } saveWallets(); return w.coins; }
 
 /* ---------- rooms ---------- */
 const rooms = new Map();            // code -> room
 const byDevice = new Map();         // deviceId -> code
 const DIFFS = ['easy', 'medium', 'hard'];
 const STYLES = ['race', 'speed', 'action'];
-const PROTO = 4;                                    // VC180: rooms carry their own settings (fruit count, action events, max players)
+const PROTO = 5;                                    // VC180: rooms carry their own settings (fruit count, action events, max players)
 const EVENTS = ['monkey', 'falcon', 'bee', 'wind', 'spider', 'vortex'];
 const COUNT_MIN = +env('COUNT_MIN', 20), COUNT_MAX = +env('COUNT_MAX', 120), SPEED_COUNT_MIN = +env('SPEED_COUNT_MIN', 50);
 function cleanCount(v, style) {                      // 0 = automatic (the level's own fruit count)
@@ -233,9 +231,10 @@ function handle(ws, m) {
   if (m.t === 'hello') {
     const id = String(m.deviceId || '');
     if (!/^[A-Za-z0-9_-]{16,64}$/.test(id)) return send(ws, { t: 'error', code: 'bad_device' });
-    ws.id = id; ws.name = cleanName(m.name);
+    ws.id = id; ws.name = cleanName(m.name); ws.walletOnly = m.wallet === true; // a wallet-only link never takes over a running room
     const w = wallet(id); saveWallets();
     send(ws, { t: 'welcome', coins: w.coins, fee: CFG.entryFee, pub: pubId(id), prices: CFG.prices });
+    if (ws.walletOnly) return;
     // reattach to a running game after a dropped connection
     const room = rooms.get(byDevice.get(id));
     if (room) {
@@ -246,8 +245,15 @@ function handle(ws, m) {
   }
   if (!ws.id) return send(ws, { t: 'error', code: 'no_hello' });
   const w = wallet(ws.id);
+  if (ws.walletOnly && !['wallet', 'sync', 'migrate', 'txns'].includes(m.t)) return send(ws, { t: 'error', code: 'wallet_only' });
 
-  if (m.t === 'wallet') return send(ws, { t: 'wallet', coins: w.coins });
+  if (m.t === 'wallet') return send(ws, { t: 'wallet', coins: w.coins, inv: w.inv });
+  if (m.t === 'sync') { // offline-play operations + progress backup; the server balance is the reference
+    const r = economy.syncOps(ws.id, w, m.ops); economy.mergeProgress(w, m.progress); saveWallets();
+    return send(ws, { t: 'synced', coins: w.coins, applied: r.applied, rejected: r.rejected, inv: w.inv });
+  }
+  if (m.t === 'migrate') { const r = economy.migrate(ws.id, w, m); saveWallets(); return send(ws, Object.assign({ t: 'migrated', coins: w.coins, inv: w.inv, progress: w.progress || null }, r)); }
+  if (m.t === 'txns') return send(ws, { t: 'txns', coins: w.coins, list: w.log.slice(-Math.min(60, Math.max(1, Math.floor(+m.limit) || 30))).reverse() });
 
   if (m.t === 'create') {
     if (byDevice.has(ws.id)) return send(ws, { t: 'error', code: 'already_in_room' });
