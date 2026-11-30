@@ -648,7 +648,19 @@
   function take185(k){if(ZFWallet.useTool(k))return true;if(ZFWallet.introFree(k))return true;askNeed185(k);return false;}
   function askNeed185(k){if(!G||G.state!=='play'||!PRICE185[k])return;need185={k:k,was:G.state};G.state='paused';var ar=save.lang==='ar',nm=NAME185[k][ar?0:1];
     $('needIc185').src='assets/ui/'+ICON185[k];$('needT185').textContent=nm;$('needD185').textContent=ar?'الأداة خلصت. اشتري واحدة بالعملات؟':'Out of stock. Buy one with coins?';
-    $('needBuy185').textContent=(ar?'اشتري · ':'Buy · ')+PRICE185[k];$('needBuy185').classList.toggle('short185',save.coins<PRICE185[k]);$('needNo185').textContent=ar?'إلغاء':'Cancel';$('pNeed185').classList.remove('hidden');}
+    $('needBuy185').textContent=(ar?'اشتري · ':'Buy · ')+PRICE185[k];$('needBuy185').classList.toggle('short185',save.coins<PRICE185[k]);$('needNo185').textContent=ar?'إلغاء':'Cancel';
+    var ab=$('needAd187'),adOn=!!(window.ZF_ADS&&ZF_ADS.enabled()&&ADNEED187[k]);ab.classList.toggle('hidden',!adOn);if(adOn){var pr=adProg187[k]||0;ab.textContent='🎬 '+(ADNEED187[k]>1?(ar?'شاهد '+ADNEED187[k]+' إعلانات · '+pr+'/'+ADNEED187[k]:'Watch '+ADNEED187[k]+' ads · '+pr+'/'+ADNEED187[k]):(ar?'شاهد إعلان · مجاناً':'Watch an ad · free'));ab.disabled=false;}
+    $('pNeed185').classList.remove('hidden');}
+  /* VC193: after a win, one optional ad doubles that level's coin reward (once per result, verified by the server) */
+  function winAd187(coins){var b=$('wAd187');if(!b)return;var ar=save.lang==='ar',on=!!(window.ZF_ADS&&ZF_ADS.enabled()&&G&&G.winEv187&&!G.demo&&G.variant155==='classic');b.classList.toggle('hidden',!on);if(!on)return;b.disabled=false;b.dataset.amt=coins;b.textContent='🎬 '+(ar?'ضاعف المكافأة · +'+coins:'Double the reward · +'+coins);}
+  function winAdClick187(){var b=$('wAd187'),g=G;if(!g||!g.winEv187||!window.ZF_ADS)return;var ar=save.lang==='ar',amt=+b.dataset.amt||0;b.disabled=true;b.textContent='🎬 '+(ar?'بنأكد المكافأة…':'Confirming the reward…');
+    ZF_ADS.watch('win',{ref:g.winEv187,amt:amt},function(r){if(r.ok){toast((ar?'اتضافت ':'Added ')+r.m.gain+(ar?' عملة':' coins'));b.classList.add('hidden');if(g)g.winEv187=null;return;}b.disabled=false;winAd187(amt);toast(r.why==='closed'?(ar?'الإعلان اتقفل قبل ما يخلص':'Ad closed early'):r.why==='used'?(ar?'المكافأة دي اتضاعفت قبل كده':'Already doubled'):r.earned?(ar?'المكافأة لسه بتتأكد':'Reward still confirming'):(ar?'مفيش إعلان متاح دلوقتي':'No ad available now'));});}
+  var ADNEED187={hand:1,blast:1,swap:1,cut:1,magnet:1,freeze:1,shuffle:2},adProg187={};
+  function needAd187(){var k=need185&&need185.k;if(!k||!window.ZF_ADS)return;var ar=save.lang==='ar',ab=$('needAd187');ab.disabled=true;ab.textContent='🎬 '+(ar?'بنأكد المكافأة…':'Confirming the reward…');
+    ZF_ADS.watch('tool:'+k,{},function(r){ab.disabled=false;
+      if(r.ok){var m=r.m;if(m.granted){adProg187[k]=0;toast(ar?'اتضافت الأداة لمخزنك':'Booster added');closeNeed185();refreshTools185();return;}adProg187[k]=m.progress||0;toast(ar?'تمام. شاهد الإعلان التاني ('+m.progress+'/'+m.need+')':'Done. Watch the next ad ('+m.progress+'/'+m.need+')');if(need185)askNeed185Refresh187(k);return;}
+      toast(r.why==='closed'?(ar?'الإعلان اتقفل قبل ما يخلص':'Ad closed early'):r.why==='offline'?(ar?'الإعلانات محتاجة نت':'Ads need internet'):r.earned?(ar?'المكافأة لسه بتتأكد':'Reward still confirming'):(ar?'مفيش إعلان متاح دلوقتي':'No ad available now'));if(need185)askNeed185Refresh187(k);});}
+  function askNeed185Refresh187(k){var ar=save.lang==='ar',ab=$('needAd187'),pr=adProg187[k]||0;ab.textContent='🎬 '+(ADNEED187[k]>1?(ar?'شاهد '+ADNEED187[k]+' إعلانات · '+pr+'/'+ADNEED187[k]:'Watch '+ADNEED187[k]+' ads · '+pr+'/'+ADNEED187[k]):(ar?'شاهد إعلان · مجاناً':'Watch an ad · free'));}
   function closeNeed185(){$('pNeed185').classList.add('hidden');if(need185&&G&&G.state==='paused')G.state=need185.was;need185=null;}
   function refreshTools185(){if(!window.ZFWallet)return;var on=inv185On(),ar=save.lang==='ar';['hand','swap','freeze','blast','magnet'].forEach(function(k){var b=$('pu_'+k);if(!b)return;var sm=b.querySelector('small');if(!sm)return;if(!on){if(k==='magnet')sm.textContent=ar?'مغناطيس':'Magnet';return;}var n=ZFWallet.count(k);sm.textContent=n>0?'×'+n:(ZFWallet.introLeft(k)?(ar?'مجاني':'Free'):'0');b.classList.toggle('empty185',n<1&&!ZFWallet.introLeft(k));});
     var sh=document.querySelector('#puShuffle .cost i');if(sh&&on){var n2=ZFWallet.count('shuffle');sh.textContent=n2>0?'×'+n2:(ZFWallet.introLeft('shuffle')?(ar?'مجاني':'Free'):'0');}}
@@ -1241,7 +1253,7 @@
     var finished = G;
     if (win) {
       if(save.assist155[String(G.n)])save.assist155[String(G.n)].fails=0;
-      SFX.win(); vib(40); if(window.ZFWallet&&!G.demo&&G.variant155==='classic'&&!G.online172)ZFWallet.levelEnd(true,G.powerUsed>0);
+      SFX.win(); vib(40); if(window.ZFWallet&&!G.demo&&G.variant155==='classic'&&!G.online172)G.winEv187=ZFWallet.levelEnd(true,G.powerUsed>0);
       for(var v=0;v<56;v++)G.parts.push({x:W*.5+(rnd()-.5)*W*.5,y:G.mouthY-G.r*4,vx:(rnd()-.5)*620,vy:-180-rnd()*530,t:0,life:.8+rnd()*.7,c:['#ffe05d','#ff8c40','#80de5b','#f66b87','#fff5b9'][v%5],s:3+rnd()*5});
       var stars = (G.powerUsed === 0 ? (G.maxStack < G.cfg.cap ? 3 : 2) : 1);
       var coins = 10 + stars * 5;
@@ -1253,6 +1265,7 @@
         $('winLvl').textContent = G.n; $('winCoins').textContent = coins; $('winReason').textContent=t(stars===3?'star3':stars===2?'star2':'star1');
         for (var i = 1; i <= 3; i++) { var el = $('st' + i); el.className = ''; void el.offsetWidth; el.className = i <= stars ? 'on' : 'off'; el.style.animationDelay = (i * .25) + 's'; }
         $('wNext').style.display = G.n >= LV.MAX_LEVEL ? 'none' : '';
+        winAd187(coins);
         $('pWin').classList.remove('hidden');
       }, 700);
     } else {
@@ -1678,7 +1691,7 @@
     bind('def149_shop',()=>{$('def149_panel').classList.toggle('hidden');refreshDefense149(true);});bind('def149_close',()=>$('def149_panel').classList.add('hidden'));
     // Public manual action trigger removed; internal QA API retained.
     ['hand','swap','freeze','blast'].forEach(k=>bind('pu_'+k,()=>arm133(k)));bind('pu_magnet',magnet185);
-    bind('needNo185',closeNeed185);    bind('needBuy185',function(){var k=need185&&need185.k;if(!k)return;if(save.coins<PRICE185[k]){toast(t('noCoins'));return;}ZFWallet.call({t:'buy',item:'tool:'+k,txid:'g'+Date.now().toString(36)+Math.random().toString(36).slice(2,9)},function(m){if(m.t==='bought'){toast(save.lang==='ar'?'تم الشراء، اضغط الأداة':'Bought, tap the booster');closeNeed185();refreshTools185();}else if(m.code==='no_coins')toast(t('noCoins'));else toast(save.lang==='ar'?'محتاج اتصال بالإنترنت':'Internet needed');});});
+    bind('needNo185',closeNeed185);bind('needAd187',needAd187);bind('wAd187',winAdClick187);    bind('needBuy185',function(){var k=need185&&need185.k;if(!k)return;if(save.coins<PRICE185[k]){toast(t('noCoins'));return;}ZFWallet.call({t:'buy',item:'tool:'+k,txid:'g'+Date.now().toString(36)+Math.random().toString(36).slice(2,9)},function(m){if(m.t==='bought'){toast(save.lang==='ar'?'تم الشراء، اضغط الأداة':'Bought, tap the booster');closeNeed185();refreshTools185();}else if(m.code==='no_coins')toast(t('noCoins'));else toast(save.lang==='ar'?'محتاج اتصال بالإنترنت':'Internet needed');});});
 
     cv.addEventListener('pointermove',function(ev){if(G&&G.help133==='hand'&&G.selected133)G.drag134=toLogical(ev);});cv.addEventListener('pointercancel',function(){if(G){G.selected133=null;G.drag134=null;}});cv.addEventListener('pointerup',function(ev){if(G&&G.help133==='hand'&&G.selected133){var p=toLogical(ev);if(p.y<G.mouthY)hand133(G.selected133,p.x,p.y);G.selected133=null;G.drag134=null;}});
     bind('puTrash', function () { payFor('trash', doTrash); }); bind('puPlus', function () { payFor('plus', doPlus); }); bind('puShuffle', function () { payFor('shuffle', doShuffle); });

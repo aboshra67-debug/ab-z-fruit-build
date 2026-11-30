@@ -72,6 +72,7 @@
     <div class="gf186grid" id="gfGrid186"></div>
     <p class="gf186next" id="gfNext186"></p>
     <button class="big green gf186claim" id="gfClaim186" type="button"></button>
+    <button class="big purple adbtn187 hidden" id="gfAd187" type="button"></button>
   </div>
   <div class="screen hidden" id="sMissions186">
     <div class="topbar"><button class="ib" id="msBack186"><img src="assets/ui/back.png" alt=""></button><h2 id="msTitle186">المهام اليومية</h2><span class="sp"></span></div>
@@ -85,6 +86,7 @@
     <div class="st185coin pill"><img src="assets/el/coin.png" alt=""><b id="stCoins185">0</b></div>
     <div class="st185tabs" id="stTabs185"><button type="button" data-tab="tools" class="on"></button><button type="button" data-tab="bundles"></button><button type="button" data-tab="coins"></button></div>
     <div class="st185status hidden" id="stStatus185"></div>
+    <button type="button" class="adbtn187 hidden" id="stAd187"></button>
     <div class="st185list" id="stList185"></div>
   </div>
   <!-- VC172 online challenge -->
@@ -143,7 +145,7 @@
   <div id="on172stand" class="hidden"><div id="on172pot"></div><div id="on172rows"></div><button id="on172exit" type="button" aria-label="exit">✕</button></div>
   <div id="on172wait" class="hidden"></div>
   <div class="popup hidden" id="pOnline172"><div class="card"><h2 id="onResultTitle172">الترتيب النهائي</h2><div id="onResultList172"></div><p id="onResultCoins172"></p><button class="big green" id="onResultOk172">تمام</button></div></div>
-  <div class="popup hidden" id="pNeed185"><div class="card"><img id="needIc185" class="needIc185" alt=""><h2 id="needT185"></h2><p id="needD185"></p><button class="big green" id="needBuy185"></button><button class="big orange" id="needNo185"></button></div></div>
+  <div class="popup hidden" id="pNeed185"><div class="card"><img id="needIc185" class="needIc185" alt=""><h2 id="needT185"></h2><p id="needD185"></p><button class="big green" id="needBuy185"></button><button class="big purple adbtn187 hidden" id="needAd187"></button><button class="big orange" id="needNo185"></button></div></div>
   <div class="popup hidden" id="pOnConfirm183"><div class="card"><h2 id="onConfT183"></h2><div id="onConfBody183"></div><button class="big green" id="onConfYes183">ادخل</button><button class="big orange" id="onConfNo183">رجوع</button></div></div>
   <div class="popup hidden" id="pOnLeave172"><div class="card"><p id="onLeaveTxt172"></p><button class="big orange" id="onLeaveYes172">اخرج</button><button class="big green" id="onLeaveNo172">كمّل</button></div></div>
 
@@ -172,6 +174,7 @@
       <div class="info"><span data-t="level">المستوى</span> <b id="winLvl">1</b></div>
       <div class="info"><img src="assets/el/coin.png" class="ci" alt=""> +<b id="winCoins">0</b></div>
       <p id="winReason" class="winReason"></p>
+      <button class="big purple adbtn187 hidden" id="wAd187"></button>
       <button class="big green" id="wNext" data-t="next">التالي</button>
       <div class="row2">
         <button class="big orange" id="wReplay" data-t="replay">إعادة</button>
@@ -219,6 +222,7 @@
 <script src="levels.js"></script>
 <script src="game.js"></script>
 <script src="wallet.js"></script>
+<script src="ads.js"></script>
 <script src="store.js"></script>
 <script src="daily.js"></script>
 <script src="online.js"></script>

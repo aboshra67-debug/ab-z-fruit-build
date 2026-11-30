@@ -11,11 +11,26 @@ import android.webkit.JavascriptInterface;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.os.Handler;
+import android.os.Looper;
+import androidx.annotation.NonNull;
+import com.google.android.gms.ads.AdError;
+import com.google.android.gms.ads.AdRequest;
+import com.google.android.gms.ads.FullScreenContentCallback;
+import com.google.android.gms.ads.LoadAdError;
+import com.google.android.gms.ads.MobileAds;
+import com.google.android.gms.ads.rewarded.RewardedAd;
+import com.google.android.gms.ads.rewarded.RewardedAdLoadCallback;
+import com.google.android.gms.ads.rewarded.ServerSideVerificationOptions;
+import org.json.JSONObject;
 
 /** Hosts the HTML5 game (assets/index.html) in a full-screen WebView. */
 public class MainActivity extends Activity {
 
     private WebView web;
+    private RewardedAd rewarded;
+    private boolean loadingAd, adShowing, earned;
+    private final Handler ui = new Handler(Looper.getMainLooper());
 
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
     @Override
@@ -39,11 +54,46 @@ public class MainActivity extends Activity {
         web.addJavascriptInterface(new Bridge(), "AndroidBridge");
         web.loadUrl("file:///android_asset/index.html");
         hideSystemUi();
+        new Thread(() -> MobileAds.initialize(this, st -> ui.post(this::loadAd))).start();
     }
 
-    /** Methods the game can call. showRewarded is intentionally NOT exposed yet:
-     *  the game falls back to its built-in test ad until a real ad SDK is added. */
+    /** Sends an ad event to the game: window.ZF_ADS.native({e: 'ready'|'notready'|'earned'|'closed'|'failed'}) */
+    private void adEvent(String e, String msg) {
+        try {
+            JSONObject o = new JSONObject(); o.put("e", e); o.put("m", msg == null ? "" : msg);
+            final String js = "window.ZF_ADS&&ZF_ADS.native(" + o.toString() + ")";
+            ui.post(() -> { if (web != null) web.evaluateJavascript(js, null); });
+        } catch (Exception ignore) { }
+    }
+
+    private void loadAd() {
+        if (loadingAd || rewarded != null) return;
+        loadingAd = true;
+        RewardedAd.load(this, getString(R.string.admob_rewarded_unit), new AdRequest.Builder().build(), new RewardedAdLoadCallback() {
+            @Override public void onAdLoaded(@NonNull RewardedAd ad) { rewarded = ad; loadingAd = false; adEvent("ready", ""); }
+            @Override public void onAdFailedToLoad(@NonNull LoadAdError err) { rewarded = null; loadingAd = false; adEvent("notready", err.getMessage()); ui.postDelayed(MainActivity.this::loadAd, 30000); }
+        });
+    }
+
+    private void showAd(String userId, String nonce) {
+        if (adShowing) return;
+        final RewardedAd ad = rewarded;
+        if (ad == null) { adEvent("notready", "not loaded"); loadAd(); return; }
+        adShowing = true; earned = false; rewarded = null;
+        ad.setServerSideVerificationOptions(new ServerSideVerificationOptions.Builder().setUserId(userId).setCustomData(nonce).build());
+        ad.setFullScreenContentCallback(new FullScreenContentCallback() {
+            @Override public void onAdDismissedFullScreenContent() { adShowing = false; adEvent(earned ? "earned" : "closed", ""); loadAd(); }
+            @Override public void onAdFailedToShowFullScreenContent(@NonNull AdError err) { adShowing = false; adEvent("failed", err.getMessage()); loadAd(); }
+        });
+        ad.show(this, item -> earned = true);
+    }
+
+    /** Methods the game can call. ads: adsSupported/adReady/adLoad/adShow (VC193). */
     private class Bridge {
+        @JavascriptInterface public boolean adsSupported() { return true; }
+        @JavascriptInterface public boolean adReady() { return rewarded != null; }
+        @JavascriptInterface public void adLoad() { ui.post(MainActivity.this::loadAd); }
+        @JavascriptInterface public void adShow(String userId, String nonce) { ui.post(() -> showAd(userId, nonce)); }
         @JavascriptInterface
         public void share(String text) {
             Intent i = new Intent(Intent.ACTION_SEND);

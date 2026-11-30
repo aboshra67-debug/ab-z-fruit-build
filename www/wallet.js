@@ -118,7 +118,7 @@
   function introFree(k) { if (st.intro[k]) return false; st.intro[k] = 1; st.ipend.push(k); store(); later(3000); inform(); return true; }
   function introLeft(k) { return !st.intro[k]; }
   /** a finished classic level: counted once on the server for the daily missions */
-  function levelEnd(win, helpers) { st.evs.push({ id: uid(), k: win ? 'win' : 'lose', h: helpers ? 1 : 0, t: Date.now() }); if (st.evs.length > 500) st.evs.splice(0, st.evs.length - 500); store(); later(2500); }
+  function levelEnd(win, helpers) { var eid = uid(); st.evs.push({ id: eid, k: win ? 'win' : 'lose', h: helpers ? 1 : 0, t: Date.now() }); if (st.evs.length > 500) st.evs.splice(0, st.evs.length - 500); store(); later(2500); return eid; }
   window.ZFWallet = { call: call, count: count, useTool: useTool, introFree: introFree, introLeft: introLeft, levelEnd: levelEnd, onInv: null, inv: function () { return inv || {}; }, changed: changed, server: server, start: function () { later(300); }, state: function () { return { mig: st.mig, pend: st.pend.length, evs: st.evs.length, ok: lastOk, link: up, last: st.last, inv: inv }; }, _flush: run };
   window.addEventListener('online', function () { retry = 0; later(1000); });
   window.addEventListener('load', function () { setTimeout(function () { var a = api(); if (a && st.last === null) { st.last = a.get(); store(); } run(); }, 4000); });

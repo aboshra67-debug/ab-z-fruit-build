@@ -15,6 +15,24 @@
     p_starter: 'Starter', p_bronze: 'Bronze', p_silver: 'Silver', p_gold: 'Gold', p_diamond: 'Diamond', p_royal: 'Royal' };
   var ICON = { hand: 'tool163_hand.svg', blast: 'tool163_blast.svg', swap: 'tool163_swap.svg', cut: 'def150_cut.png', magnet: 'tool185_magnet.svg', freeze: 'tool163_freeze.svg', shuffle: 'tool163_shuffle.svg' };
   var BORDER_ORDER = ['hand', 'blast', 'swap', 'cut', 'magnet', 'freeze', 'shuffle'];
+  var ADT = { ar: { ad: 'شاهد إعلان واحصل على {n} عملة', wait: 'بنأكد المكافأة…', noad: 'مفيش إعلان متاح دلوقتي، جرّب بعد شوية', got: 'اتضافت {n} عملة', closed: 'الإعلان اتقفل قبل ما يخلص، مفيش مكافأة', late: 'المكافأة لسه بتتأكد، هتتضاف أول ما تتأكد', off: 'الإعلانات محتاجة اتصال بالنت' },
+    en: { ad: 'Watch an ad, get {n} coins', wait: 'Confirming the reward…', noad: 'No ad available right now, try again soon', got: '{n} coins added', closed: 'The ad was closed early, no reward', late: 'Reward is still being confirmed and will be added soon', off: 'Ads need an internet connection' } };
+  function AT(k, n) { var s = (ADT[L() === EN ? 'en' : 'ar'][k]) || k; return s.replace('{n}', n); }
+  var adBusy = false;
+  function updateAd() {
+    var b = $('stAd187'); if (!b) return; var on = !!(shop && shop.ads && shop.ads.on && window.ZF_ADS && ZF_ADS.enabled());
+    b.classList.toggle('hidden', !on); if (!on) return;
+    b.textContent = '🎬 ' + (adBusy ? AT('wait') : AT('ad', shop.ads.store)); b.disabled = adBusy; b.classList.toggle('wait', adBusy);
+  }
+  function watchStore() {
+    if (adBusy || !shop) return; adBusy = true; updateAd();
+    ZF_ADS.watch('store', {}, function (r) {
+      adBusy = false;
+      if (r.ok) toast(AT('got', r.m.gain)); else if (r.why === 'closed') toast(AT('closed')); else if (r.why === 'notready') toast(AT('noad')); else if (r.why === 'offline') toast(AT('off')); else if (r.earned) toast(AT('late')); else toast(AT('noad'));
+      updateAd(); render();
+    });
+  }
+  document.addEventListener('zfads-state', updateAd); document.addEventListener('zfads-late', function () { render(); });
   var tab = 'tools', shop = null, busy = {}, loading = false;
   function L() { return window.ZF && ZF.lang && ZF.lang() === 'en' ? EN : AR; }
   function T(k) { var l = L(); return l[k] != null ? l[k] : AR[k] || k; }
@@ -29,13 +47,14 @@
     if (loading) return; loading = true; status(T('loading')); render();
     ZFWallet.call({ t: 'shop' }, function (m) {
       loading = false;
-      if (m.t === 'shop') { shop = m; status(''); } else status(T('offline'), true);
+      if (m.t === 'shop') { shop = m; status(''); if (window.ZF_ADS) ZF_ADS.config(m.ads); } else status(T('offline'), true);
       render();
     });
   }
   function render() {
     $('stTitle185').textContent = T('title'); $('stCoins185').textContent = coinsNow();
     var tabs = $('stTabs185').children; ['tools', 'bundles', 'coins'].forEach(function (k, i) { tabs[i].textContent = T(k); tabs[i].className = k === tab ? 'on' : ''; });
+    updateAd();
     var el = $('stList185'), h = '';
     if (!shop) { el.innerHTML = ''; return; }
     var iv = inv(), bal = coinsNow();
@@ -73,7 +92,7 @@
   }
   function open() { if (window.ZF) ZF.show('sStore185'); tab = 'tools'; $('stList185').scrollTop = 0; render(); load(); }
   document.addEventListener('DOMContentLoaded', function () {
-    $('btnStore185').addEventListener('click', open); $('menuPill185').addEventListener('click', open);
+    $('stAd187').addEventListener('click', watchStore); $('btnStore185').addEventListener('click', open); $('menuPill185').addEventListener('click', open);
     $('stBack185').addEventListener('click', function () { ZF.menu(); });
     $('stTabs185').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; tab = b.getAttribute('data-tab'); $('stList185').scrollTop = 0; render(); });
     $('stList185').addEventListener('click', function (e) { var b = e.target.closest('.buy'); if (b && b.getAttribute('data-item')) buy(b.getAttribute('data-item')); });

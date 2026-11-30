@@ -180,7 +180,21 @@ function startRoom(room) {
 }
 
 /* ---------- connection handling ---------- */
+const ssv = require('./ssv');
+const AD_UNIT = process.env.ADMOB_UNIT || '';       // optional: only callbacks for this ad unit id are accepted
+async function handleSsv(req, res) {
+  const raw = (req.url.split('?')[1] || '');
+  try {
+    let keys = await ssv.getKeys(false), r = ssv.verify(raw, keys);
+    if (!r.ok && r.why === 'unknown_key') { keys = await ssv.getKeys(true); r = ssv.verify(raw, keys); }
+    if (!r.ok) { res.writeHead(403); return res.end(r.why); }
+    const p = r.params; if (AD_UNIT && !String(p.get('ad_unit') || '').endsWith(AD_UNIT.split('/').pop())) { res.writeHead(403); return res.end('ad_unit'); }
+    const out = economy.adVerified(p.get('user_id'), p.get('custom_data'), p.get('transaction_id')); saveWallets();
+    res.writeHead(200); res.end('ok');
+  } catch (e) { console.error('ssv', e.message); res.writeHead(503); res.end('retry'); }
+}
 const server = http.createServer((req, res) => {
+  if (req.method === 'GET' && req.url.startsWith('/ssv?')) return handleSsv(req, res);
   if (req.url === '/health' || req.url === '/') {
     res.writeHead(200, { 'content-type': 'application/json' });
     return res.end(JSON.stringify({ ok: true, name: 'abzfruit-challenge', rooms: rooms.size, players: byDevice.size }));
@@ -245,7 +259,7 @@ function handle(ws, m) {
   }
   if (!ws.id) return send(ws, { t: 'error', code: 'no_hello' });
   const w = wallet(ws.id);
-  if (ws.walletOnly && !['wallet', 'sync', 'migrate', 'txns', 'shop', 'buy', 'intro', 'gifts', 'gift_claim', 'missions', 'mission_claim'].includes(m.t)) return send(ws, { t: 'error', code: 'wallet_only' });
+  if (ws.walletOnly && !['wallet', 'sync', 'migrate', 'txns', 'shop', 'buy', 'intro', 'gifts', 'gift_claim', 'missions', 'mission_claim', 'ad_begin', 'ad_claim'].includes(m.t)) return send(ws, { t: 'error', code: 'wallet_only' });
 
   if (m.t === 'wallet') return send(ws, { t: 'wallet', coins: w.coins, inv: w.inv });
   if (m.t === 'sync') { // offline-play operations + progress backup; the server balance is the reference
@@ -259,6 +273,8 @@ function handle(ws, m) {
   if (m.t === 'shop') return re(Object.assign({ t: 'shop', coins: w.coins, inv: w.inv }, economy.shopView()));
   if (m.t === 'buy') { const r = economy.buy(ws.id, w, m.item, m.txid); saveWallets(); return re(r.ok ? { t: 'bought', item: m.item, txid: m.txid, coins: w.coins, inv: w.inv, dup: !!r.dup } : { t: 'error', code: r.why === 'insufficient' ? 'no_coins' : 'shop_' + r.why, coins: w.coins, fee: r.price, item: m.item, txid: m.txid }); }
   if (m.t === 'intro') { const r = economy.intro(ws.id, w, String(m.tool)); saveWallets(); return re(r.ok ? { t: 'introduced', tool: m.tool, already: !!r.already, coins: w.coins } : { t: 'error', code: 'shop_' + r.why }); }
+  if (m.t === 'ad_begin') { if (process.env.ADS_ENABLED === '0') return re({ t: 'error', code: 'ads_off' }); const r = economy.adBegin(ws.id, w, m.kind, m.ref, m.amt, Date.now()); saveWallets(); return re(r.ok ? { t: 'ad_ready', nonce: r.nonce, uid: r.uid, kind: m.kind } : { t: 'error', code: r.why, kind: m.kind }); }
+  if (m.t === 'ad_claim') { const r = economy.adClaim(ws.id, w, m.nonce, Date.now()); saveWallets(); return re(r.ok ? Object.assign({ t: 'ad_done', coins: w.coins, inv: w.inv, nonce: m.nonce }, r) : { t: 'error', code: 'ad_' + r.why, nonce: m.nonce, kind: m.kind }); }
   if (m.t === 'gifts') return re(Object.assign({ t: 'gifts', coins: w.coins }, economy.giftView(w, Date.now())));
   if (m.t === 'gift_claim') { const r = economy.giftClaim(ws.id, w, Date.now()); saveWallets(); return re(r.ok ? Object.assign({ t: 'gift_claimed', coins: w.coins, inv: w.inv, reward: r.reward }, economy.giftView(w, Date.now())) : { t: 'error', code: 'gift_' + r.why, coins: w.coins }); }
   if (m.t === 'missions') return re(Object.assign({ t: 'missions', coins: w.coins }, economy.missionView(w, Date.now())));

@@ -1,7 +1,9 @@
 // Integration tests: real WebSocket clients against the real server (fast timings).
 const os = require('os'), path = require('path'), fs = require('fs');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'zfs-'));
-Object.assign(process.env, { DATA_DIR: tmp, COUNTDOWN_MS: '150', MIN_FINISH_MS: '300', DUR_EASY: '2', DUR_MEDIUM: '3', SPEED_DURATION: '2', TIMEUP_GRACE_MS: '600', LOBBY_IDLE_MS: '1500', DONE_KEEP_MS: '500' });
+const http = require('http'); const crypto0 = require('crypto'); const ecKP = crypto0.generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
+require('fs').writeFileSync(require('path').join(tmp, 'keys.json'), JSON.stringify({ keys: [{ keyId: 4242, pem: '', base64: ecKP.publicKey.export({ type: 'spki', format: 'der' }).toString('base64') }] }));
+Object.assign(process.env, { SSV_KEYS_FILE: require('path').join(tmp, 'keys.json'), DATA_DIR: tmp, COUNTDOWN_MS: '150', MIN_FINISH_MS: '300', DUR_EASY: '2', DUR_MEDIUM: '3', SPEED_DURATION: '2', TIMEUP_GRACE_MS: '600', LOBBY_IDLE_MS: '1500', DONE_KEEP_MS: '500' });
 const WebSocket = require('ws');
 const S = require('../server.js');
 let port, fails = 0, checks = 0;
@@ -287,11 +289,43 @@ const coins = c => S.wallet(c.id).coins;
   wl2.send({ t: 'missions', cid: 'c-4' }); const mm = await wl2.wait('missions'); ok(mm.list[0].claimable && mm.cid === 'c-4', 'missions over the wire');
   wl2.send({ t: 'mission_claim', id: 'wins3', cid: 'c-5' }); const mcl = await wl2.wait('mission_claimed'); ok(mcl.coins === 1050 && mcl.reward === 500, 'mission claimed over the wire');
 
+  // ---- rewarded ads (stage 5)
+  const ssvm = require('../ssv'); const keysJ = JSON.parse(fs.readFileSync(path.join(tmp, 'keys.json'), 'utf8'));
+  const signQ = (q, kid) => { const sg = crypto0.createSign('SHA256').update(q).sign(ecKP.privateKey); return q + '&signature=' + sg.toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '') + '&key_id=' + (kid || 4242); };
+  const qa1 = 'ad_network=5450213213286189855&ad_unit=123&custom_data=abc&reward_amount=1&reward_item=coins&timestamp=1700000000000&transaction_id=T1&user_id=U1';
+  ok(ssvm.verify(signQ(qa1), keysJ).ok, 'a correctly signed callback verifies');
+  ok(!ssvm.verify(signQ(qa1).replace('user_id=U1', 'user_id=U2'), keysJ).ok, 'a tampered callback is refused');
+  ok(ssvm.verify(signQ(qa1, 9), keysJ).why === 'unknown_key' && ssvm.verify(qa1, keysJ).why === 'no_signature', 'unknown key and missing signature are refused');
+    const AID = new C('AD1').id, wa = S.wallet(AID), AN = Date.UTC(2026, 1, 3, 10); wa.coins = 500;
+  const b1 = ecq.adBegin(AID, wa, 'store', null, 0, AN); ok(b1.ok && b1.nonce, 'ad begin for the store');
+  ok(ecq.adClaim(AID, wa, b1.nonce, AN).why === 'pending' && wa.coins === 500, 'no reward before Google verified the view');
+  wa.coins; ecq.adVerified(AID, b1.nonce, 'T-1'); const c1a = ecq.adClaim(AID, wa, b1.nonce, AN); ok(c1a.ok && wa.coins === 600, 'verified store ad gives 100 coins');
+  ok(ecq.adClaim(AID, wa, b1.nonce, AN).dup && wa.coins === 600, 'claiming the same ad twice gives nothing more');
+  ok(!ecq.adVerified(AID, 'nope', 'x').ok, 'a callback for an unknown nonce is ignored');
+  const bt = ecq.adBegin(AID, wa, 'tool:blast', null, 0, AN); ecq.adVerified(AID, bt.nonce, 'T-2'); const ct = ecq.adClaim(AID, wa, bt.nonce, AN); ok(ct.granted && wa.inv.blast === 1, 'one verified ad gives a blast');
+  const bs1 = ecq.adBegin(AID, wa, 'tool:shuffle', null, 0, AN); ecq.adVerified(AID, bs1.nonce, 'T-3'); const cs1 = ecq.adClaim(AID, wa, bs1.nonce, AN); ok(!cs1.granted && cs1.progress === 1 && !wa.inv.shuffle, 'shuffle needs two ads: first one is saved as progress');
+  const bs2 = ecq.adBegin(AID, wa, 'tool:shuffle', null, 0, AN); ecq.adVerified(AID, bs2.nonce, 'T-4'); ok(ecq.adClaim(AID, wa, bs2.nonce, AN).granted && wa.inv.shuffle === 1, 'second ad completes the shuffle');
+  ok(ecq.adBegin(AID, wa, 'tool:trash', null, 0, AN).why === 'bad_tool', 'unknown tools cannot be requested by ad');
+  ok(ecq.adBegin(AID, wa, 'gift', null, 0, AN).why === 'gift_not_claimed', 'gift doubling needs the gift claimed first');
+  ecq.giftClaim(AID, wa, AN); const cg0 = wa.coins; const bg = ecq.adBegin(AID, wa, 'gift', null, 0, AN); ecq.adVerified(AID, bg.nonce, 'T-5'); ok(ecq.adClaim(AID, wa, bg.nonce, AN).gain === 50 && wa.coins === cg0 + 50, 'verified ad doubles the day-1 gift (+50)');
+  ok(ecq.adBegin(AID, wa, 'gift', null, 0, AN).why === 'ad_used', 'a gift is doubled once');
+  const cw0 = wa.coins; const bw = ecq.adBegin(AID, wa, 'win', 'result-0000001', 999, AN); ecq.adVerified(AID, bw.nonce, 'T-6'); ok(ecq.adClaim(AID, wa, bw.nonce, AN).gain === 25 && wa.coins === cw0 + 25, 'win doubling is capped at the maximum win reward (25)');
+  ok(ecq.adBegin(AID, wa, 'win', 'result-0000001', 20, AN).why === 'ad_used', 'a level result is doubled once');
+  let rl = 0; for (let i = 0; i < 60; i++) if (ecq.adBegin(AID, wa, 'store', null, 0, AN).why === 'ad_rate') rl++; ok(rl > 0, 'too many ad requests in an hour are rate limited');
+  // over the wire + real HTTP callback
+  const wl3 = new C('AD2'); await wl3.open(); wl3.send({ t: 'ad_begin', kind: 'store', cid: 'a1' }); const rdy = await wl3.wait('ad_ready'); ok(rdy.nonce && rdy.uid, 'ad_begin over the wire');
+  wl3.send({ t: 'ad_claim', nonce: rdy.nonce, cid: 'a2' }); ok((await wl3.wait('error', m => m.cid === 'a2')).code === 'ad_pending', 'claim before the callback stays pending');
+  const hget = u => new Promise(r => http.get('http://127.0.0.1:' + port + u, res => { res.resume(); res.on('end', () => r(res.statusCode)); }));
+  const qq = 'ad_network=1&ad_unit=77&custom_data=' + rdy.nonce + '&reward_amount=1&reward_item=c&timestamp=1&transaction_id=W1&user_id=' + encodeURIComponent(rdy.uid);
+  ok(await hget('/ssv?' + signQ(qq).replace('W1', 'W2')) === 403, 'callback with a bad signature gets 403');
+  ok(await hget('/ssv?' + signQ(qq)) === 200, 'valid callback gets 200');
+  wl3.send({ t: 'ad_claim', nonce: rdy.nonce, cid: 'a3' }); const dn = await wl3.wait('ad_done'); ok(dn.gain === 100 && dn.coins === 600, 'after the callback the claim pays 100 coins (balance 600)');
+
   // persistence
   S.saveWallets(true); const disk = JSON.parse(fs.readFileSync(path.join(tmp, 'wallets.json'), 'utf8')); ok(disk[d1.id] && disk[d1.id].coins === 600, 'wallets persisted to disk');
 
   // health
-  const http = require('http'); const hb = await new Promise(r => http.get('http://127.0.0.1:' + port + '/health', res => { let s = ''; res.on('data', d => s += d); res.on('end', () => r(JSON.parse(s))); })); ok(hb.ok === true, '/health');
+  const hb = await new Promise(r => http.get('http://127.0.0.1:' + port + '/health', res => { let s = ''; res.on('data', d => s += d); res.on('end', () => r(JSON.parse(s))); })); ok(hb.ok === true, '/health');
 
   console.log(fails ? 'FAILED ' + fails + ' of ' + checks : 'PASS: ' + checks + ' checks'); process.exit(fails ? 1 : 0);
 })().catch(e => { console.log('ERROR', e.message); process.exit(2); });

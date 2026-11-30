@@ -37,9 +37,26 @@
       h += '<div class="gf186box ' + st + (d === 7 ? ' big7' : '') + '" data-day="' + d + '"><small>' + esc(T('day')) + ' ' + d + '</small><span class="chest">' + (st === 'got' ? '✅' : (d === 7 ? '👑' : '🎁')) + '</span><b>' + esc(giftText(r)) + '</b></div>';
     });
     $('gfGrid186').innerHTML = h;
+    giftAd();
     var btn = $('gfClaim186'); btn.classList.remove('hidden'); btn.disabled = gifts.claimed || busy; btn.textContent = gifts.claimed ? T('claimed') : T('claim'); btn.classList.toggle('off', gifts.claimed);
     $('gfNext186').textContent = (gifts.streakBroken && !gifts.claimed ? T('broken') + ' · ' : '') + (gifts.claimed ? T('next') + ' ' + left(gifts.nextIn) : '');
   }
+  /* VC193: one optional ad doubles the coins of today's gift (the bomb is not doubled); the server decides */
+  var gAdBusy = false;
+  function giftAd() {
+    var b = $('gfAd187'); if (!b) return; var coins = gifts && gifts.claimed && gifts.rewards[gifts.day - 1] ? gifts.rewards[gifts.day - 1].c : 0;
+    var on = !!(coins && !gifts.dbl && window.ZF_ADS && ZF_ADS.enabled()); b.classList.toggle('hidden', !on); if (!on) return;
+    b.disabled = gAdBusy; b.textContent = '🎬 ' + (gAdBusy ? (L() === EN ? 'Confirming the reward…' : 'بنأكد المكافأة…') : (L() === EN ? 'Double the gift · +' + coins : 'ضاعف الهدية · +' + coins));
+  }
+  function giftAdClick() {
+    if (gAdBusy || !gifts) return; gAdBusy = true; giftAd();
+    ZF_ADS.watch('gift', {}, function (r) {
+      gAdBusy = false; var en = L() === EN;
+      if (r.ok) { toast((en ? 'Added ' : 'اتضافت ') + r.m.gain + (en ? ' coins' : ' عملة')); gifts.dbl = true; renderGifts(); refresh(); return; }
+      toast(r.why === 'closed' ? (en ? 'Ad closed early' : 'الإعلان اتقفل قبل ما يخلص') : r.why === 'used' ? (en ? 'Already doubled' : 'الهدية اتضاعفت قبل كده') : r.earned ? (en ? 'Reward still confirming' : 'المكافأة لسه بتتأكد') : (en ? 'No ad available now' : 'مفيش إعلان متاح دلوقتي')); renderGifts();
+    });
+  }
+  document.addEventListener('zfads-state', function () { if (shown('sGifts186')) giftAd(); });
   function claimGift() {
     if (busy || !gifts || gifts.claimed) return; busy = true; renderGifts();
     ZFWallet.call({ t: 'gift_claim' }, function (m) {
@@ -75,7 +92,7 @@
   function openGifts() { if (window.ZF) ZF.show('sGifts186'); renderGifts(); if (!gifts) status('gfStatus186', T('loading')); refresh(); setTimeout(function () { if (!gifts) status('gfStatus186', T('offline'), true, refresh); else status('gfStatus186', ''); }, 4000); }
   function openMissions() { if (window.ZF) ZF.show('sMissions186'); renderMissions(); if (!missions) status('msStatus186', T('loading')); refresh(); setTimeout(function () { if (!missions) status('msStatus186', T('offline'), true, refresh); else status('msStatus186', ''); }, 4000); }
   document.addEventListener('DOMContentLoaded', function () {
-    $('btnGifts186').addEventListener('click', openGifts); $('btnMissions186').addEventListener('click', openMissions);
+    $('gfAd187').addEventListener('click', giftAdClick); $('btnGifts186').addEventListener('click', openGifts); $('btnMissions186').addEventListener('click', openMissions);
     $('gfBack186').addEventListener('click', function () { ZF.menu(); }); $('msBack186').addEventListener('click', function () { ZF.menu(); });
     $('gfClaim186').addEventListener('click', claimGift);
     $('msList186').addEventListener('click', function (e) { var b = e.target.closest('.buy'); if (b && !b.disabled) claimMission(b.getAttribute('data-id')); });

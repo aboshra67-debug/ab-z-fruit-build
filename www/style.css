@@ -446,3 +446,9 @@ button{font-family:inherit;cursor:pointer;border:0;background:none;color:inherit
 
 /* VC192: the global touch-action:none blocked finger scrolling on the rows themselves */
 .st185list,.st185list *,#msList186,#msList186 *,#sGifts186 .gf186wrap,#sGifts186 .gf186wrap *{touch-action:pan-y}
+
+/* VC193: rewarded ad buttons */
+.adbtn187{background:linear-gradient(#b98cff,#7a3fe0);border:2px solid #fff2cf;color:#fff;font:900 clamp(15px,4.3vw,18px) inherit;font-family:inherit;border-radius:16px;padding:9px 12px;box-shadow:0 3px 0 #4a1d9a;margin:2px 0;width:100%}
+.adbtn187.wait,.adbtn187:disabled{opacity:.65}
+#stAd187{flex:none}
+.big.purple{background:linear-gradient(#b98cff,#7a3fe0)}

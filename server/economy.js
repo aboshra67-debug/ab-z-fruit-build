@@ -2,6 +2,7 @@
    Stage 2 of the monetization plan. No real-money or ad logic lives here yet. */
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 
 const LIMITS = {
   earnPerOp: +(process.env.EARN_PER_OP || 50),          // largest single in-game earn the server accepts (a win gives at most 25)
@@ -23,12 +24,13 @@ const BUNDLES = {
 };
 const PACKS = [ // coin packs sold through Google Play Billing (not connected yet): amounts only, prices come from Play
   { id: 'starter', coins: 2000 }, { id: 'bronze', coins: 5000 }, { id: 'silver', coins: 12000 }, { id: 'gold', coins: 35000 }, { id: 'diamond', coins: 80000 }, { id: 'royal', coins: 200000 }];
+const ADS = { store: +(process.env.AD_STORE_COINS || 100), winMax: 25, need: { hand: 1, blast: 1, swap: 1, cut: 1, magnet: 1, freeze: 1, shuffle: 2 }, perHour: 40, dev: process.env.ADS_DEV_UNVERIFIED === '1' };
 let CAT = { tools: TOOLS, bundles: BUNDLES, packs: PACKS };
 try { if (process.env.CATALOG_JSON) CAT = Object.assign(CAT, JSON.parse(process.env.CATALOG_JSON)); } catch (e) { console.error('CATALOG_JSON ignored', e.message); }
 function bundleWorth(b) { let n = 0; for (const k of Object.keys(b.items)) n += (CAT.tools[k] || 0) * b.items[k]; return n; }
 function shopView() {
   const bundles = {}; for (const k of Object.keys(CAT.bundles)) { const b = CAT.bundles[k]; bundles[k] = { items: b.items, price: b.price, worth: bundleWorth(b) }; }
-  return { tools: CAT.tools, bundles, packs: CAT.packs.map(p => ({ id: p.id, coins: p.coins, available: false })) };
+  return { ads: { on: process.env.ADS_ENABLED !== '0', store: ADS.store, need: ADS.need }, tools: CAT.tools, bundles, packs: CAT.packs.map(p => ({ id: p.id, coins: p.coins, available: false })) };
 }
 
 function create(wallets, dataDir, save) {
@@ -168,7 +170,7 @@ function create(wallets, dataDir, save) {
     const d = utcDay(now), g = w.gift || { last: -1, day: 0 };
     const claimed = g.last === d;
     const day = claimed ? g.day : (g.last === d - 1 ? g.day % 7 + 1 : 1);
-    return { day, claimed, rewards: GIFTS, nextIn: Math.max(0, Math.ceil(((d + 1) * 864e5 - now) / 1000)), streakBroken: !claimed && g.last >= 0 && g.last < d - 1 };
+    return { day, claimed, dbl: claimed && !!w.gift && w.gift.dbl === d, rewards: GIFTS, nextIn: Math.max(0, Math.ceil(((d + 1) * 864e5 - now) / 1000)), streakBroken: !claimed && g.last >= 0 && g.last < d - 1 };
   }
   function giftClaim(id, w, now) {
     const v = giftView(w, now); if (v.claimed) return { ok: false, why: 'already' };
@@ -219,6 +221,49 @@ function create(wallets, dataDir, save) {
     change(id, w, x.reward, 'mission', 'm-' + m.d + '-' + mid); m.claimed[mid] = Date.now(); save();
     return { ok: true, reward: x.reward };
   }
-  return { LIMITS, acct, change, syncOps, migrate, mergeProgress, invChange, buy, intro, useOps, giftView, giftClaim, levelEvents, missionView, missionClaim, shopView };
+
+  /* ---- rewarded ads (stage 5): a reward is granted once, only after Google's server-side verification reached us ---- */
+  function adState(w) { if (!w.ad) w.ad = { pend: {}, prog: {}, done: [], win: [], hr: [] }; return w.ad; }
+  function adBegin(id, w, kind, ref, amt, now) {
+    const a = adState(w); kind = String(kind || '');
+    for (const n of Object.keys(a.pend)) if (now - a.pend[n].t > 30 * 60e3) delete a.pend[n];
+    a.hr = a.hr.filter(t => now - t < 3600e3); if (a.hr.length >= ADS.perHour) return { ok: false, why: 'ad_rate' };
+    const p = { k: kind, t: now, v: 0 };
+    if (kind === 'store') { /* 100 coins */ }
+    else if (kind.startsWith('tool:')) { const t = kind.slice(5); if (!Object.prototype.hasOwnProperty.call(ADS.need, t) || !Object.prototype.hasOwnProperty.call(CAT.tools, t)) return { ok: false, why: 'bad_tool' }; }
+    else if (kind === 'gift') { const d = utcDay(now); if (!w.gift || w.gift.last !== d) return { ok: false, why: 'gift_not_claimed' }; if (w.gift.dbl === d) return { ok: false, why: 'ad_used' }; }
+    else if (kind === 'win') {
+      const r = /^[A-Za-z0-9_-]{8,64}$/.test(String(ref || '')) ? String(ref) : null; if (!r) return { ok: false, why: 'bad_ref' };
+      if (a.win.includes(r)) return { ok: false, why: 'ad_used' };
+      p.ref = r; p.amt = Math.max(1, Math.min(ADS.winMax, Math.trunc(+amt) || 0));
+    } else return { ok: false, why: 'bad_kind' };
+    if (Object.keys(a.pend).length >= 8) { const o = Object.keys(a.pend).sort((x, y) => a.pend[x].t - a.pend[y].t)[0]; delete a.pend[o]; }
+    const nonce = crypto.randomBytes(12).toString('hex'); a.pend[nonce] = p; a.hr.push(now); save();
+    return { ok: true, nonce, uid: id };
+  }
+  /** called from the verified callback only (signature already checked by ssv.js) */
+  function adVerified(uid, nonce, txn) {
+    const w = wallets[uid]; if (!w || !w.ad) return { ok: false, why: 'no_account' };
+    const a = w.ad, p = a.pend[nonce]; if (!p) return { ok: a.done.includes(nonce), why: 'unknown_nonce' };
+    p.v = 1; p.tx = String(txn || '').slice(0, 80); save(); return { ok: true };
+  }
+  function adClaim(id, w, nonce, now) {
+    const a = adState(w); nonce = String(nonce || '');
+    if (a.done.includes(nonce)) return { ok: true, dup: true };
+    const p = a.pend[nonce]; if (!p) return { ok: false, why: 'unknown' };
+    if (!p.v && !ADS.dev) return { ok: false, why: 'pending' };
+    const out = { ok: true, kind: p.k };
+    if (p.k === 'store') { change(id, w, ADS.store, 'ad', 'ad-' + nonce); out.gain = ADS.store; }
+    else if (p.k.startsWith('tool:')) {
+      const t = p.k.slice(5), need = ADS.need[t]; a.prog[t] = (a.prog[t] || 0) + 1; out.tool = t; out.need = need;
+      if (a.prog[t] >= need) { a.prog[t] = 0; invChange(id, w, t, 1, 'ad-' + nonce); out.granted = true; } else { out.granted = false; out.progress = a.prog[t]; }
+    }
+    else if (p.k === 'gift') { const d = utcDay(now); if (!w.gift || w.gift.last !== d || w.gift.dbl === d) return { ok: false, why: 'ad_used' }; const c = GIFTS[w.gift.day - 1].c; change(id, w, c, 'ad', 'ad-' + nonce); w.gift.dbl = d; out.gain = c; }
+    else if (p.k === 'win') { if (a.win.includes(p.ref)) return { ok: false, why: 'ad_used' }; change(id, w, p.amt, 'ad', 'ad-' + nonce); a.win.push(p.ref); if (a.win.length > 200) a.win.shift(); out.gain = p.amt; }
+    delete a.pend[nonce]; a.done.push(nonce); if (a.done.length > 200) a.done.shift(); save();
+    return out;
+  }
+  function adStatus(w) { const a = adState(w); return { prog: a.prog }; }
+  return { ADS, adBegin, adVerified, adClaim, adStatus, LIMITS, acct, change, syncOps, migrate, mergeProgress, invChange, buy, intro, useOps, giftView, giftClaim, levelEvents, missionView, missionClaim, shopView };
 }
 module.exports = { create, LIMITS };
