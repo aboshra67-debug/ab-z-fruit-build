@@ -1,0 +1,25 @@
+'use strict';
+const crypto=require('crypto');
+let cache=null, expires=0;
+const decode=s=>JSON.parse(Buffer.from(s,'base64url').toString('utf8'));
+async function verify(token,clientId=process.env.ZF_GOOGLE_CLIENT_ID){
+ if(!clientId||!clientId.endsWith('.apps.googleusercontent.com'))throw Error('google_not_configured');
+ if(typeof token!=='string'||token.length>3500)throw Error('invalid_token');
+ const parts=token.split('.');if(parts.length!==3)throw Error('invalid_token');
+ const h=decode(parts[0]),p=decode(parts[1]),now=Math.floor(Date.now()/1000);
+ if(h.alg!=='RS256'||typeof h.kid!=='string'||!['https://accounts.google.com','accounts.google.com'].includes(p.iss)||p.aud!==clientId||(p.azp&&p.azp!==clientId&&p.azp!==process.env.ZF_GOOGLE_ANDROID_CLIENT_ID)||!Number.isSafeInteger(p.exp)||p.exp<=now||!Number.isSafeInteger(p.iat)||p.iat>now+60||typeof p.sub!=='string'||!/^\d{1,64}$/.test(p.sub))throw Error('invalid_claims');
+ if(!cache||Date.now()>=expires||!cache.some(k=>k.kid===h.kid)){
+  const r=await fetch('https://www.googleapis.com/oauth2/v3/certs',{signal:AbortSignal.timeout(7000)});if(!r.ok)throw Error('google_unavailable');const j=await r.json();cache=j.keys;expires=Date.now()+Math.min(3600,Number(/max-age=(\d+)/.exec(r.headers.get('cache-control')||'')?.[1]||300))*1000;
+ }
+ const k=cache.find(k=>k.kid===h.kid&&k.kty==='RSA');if(!k||!crypto.verify('RSA-SHA256',Buffer.from(parts[0]+'.'+parts[1]),crypto.createPublicKey({key:k,format:'jwk'}),Buffer.from(parts[2],'base64url')))throw Error('invalid_signature');
+ return {sub:p.sub,name:typeof p.name==='string'?p.name.slice(0,80):'Google'};
+}
+const sessionHash=t=>crypto.createHash('sha256').update(t).digest('hex');
+const match=(w,t)=>typeof t==='string'&&/^[a-f0-9]{64}$/.test(t)&&typeof w.authHash==='string'&&w.authHash.length===64&&crypto.timingSafeEqual(Buffer.from(w.authHash),Buffer.from(sessionHash(t)));
+function bind(wallets,id,identity){
+ const w=wallets[id]; if(!w)throw Error('sync_first');if(w.blocked)throw Error('blocked');
+ if(w.identity&&w.identity.sub!==identity.sub)throw Error('device_already_linked');
+ if(Object.entries(wallets).some(([k,v])=>k!==id&&v.identity?.sub===identity.sub))throw Error('account_on_other_device');
+ const session=crypto.randomBytes(32).toString('hex');w.identity=identity;w.authHash=sessionHash(session);w.lastSeen=Date.now();return session;
+}
+module.exports={verify,bind,match};
