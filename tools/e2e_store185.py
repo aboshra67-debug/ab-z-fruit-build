@@ -16,7 +16,7 @@ async def main():
     async with async_playwright() as p:
         b=await p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
         for (w,h,tag) in ((412,915,'a'),(360,640,'b'),(360,560,'c')):
-            ctx=await b.new_context(viewport={'width':w,'height':h})
+            ctx=await b.new_context(viewport={'width':w,'height':h},has_touch=True,is_mobile=True)
             await ctx.add_init_script("window.ZF_ONLINE_URL='ws://127.0.0.1:8499';if(!localStorage.getItem('zfruit_v1'))localStorage.setItem('zfruit_v1',JSON.stringify({unlocked:3,stars:{},coins:3000,sound:0,vib:0,lang:'ar'}));")
             pg=await ctx.new_page(); errs=[]; pg.on('pageerror',lambda e:errs.append(str(e))); pg.on('response',lambda r: errs.append('404 '+r.url) if r.status==404 else None)
             await pg.goto('http://127.0.0.1:8498/index.html')
@@ -34,6 +34,13 @@ async def main():
             await pg.evaluate("document.getElementById('stList185').scrollTop=120"); await pg.evaluate("ZFWallet.changed&&ZFWallet.changed()"); await pg.wait_for_timeout(1500)
             ok(await pg.evaluate("(()=>{const l=document.getElementById('stList185');return l.scrollHeight-l.clientHeight<130||l.scrollTop>=100})()"),'[%s] the list keeps its scroll position after a refresh'%tag)
             await pg.evaluate("document.getElementById('stList185').scrollTop=0")
+            if await pg.evaluate("(()=>{const l=document.getElementById('stList185');return l.scrollHeight-l.clientHeight>60})()"):
+                cdp=await ctx.new_cdp_session(pg); r=await pg.evaluate("(()=>{const c=document.querySelector('#stList185 .st185card').getBoundingClientRect();return [c.x+c.width/2,c.y+c.height/2]})()")
+                x,y=r[0],r[1]; await cdp.send('Input.dispatchTouchEvent',{'type':'touchStart','touchPoints':[{'x':x,'y':y}]})
+                for i in range(1,16): await cdp.send('Input.dispatchTouchEvent',{'type':'touchMove','touchPoints':[{'x':x,'y':y-i*14}]}); await pg.wait_for_timeout(16)
+                await cdp.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]}); await pg.wait_for_timeout(600)
+                ok(await pg.evaluate("document.getElementById('stList185').scrollTop")>40,'[%s] a finger swipe on a card scrolls the list'%tag)
+                await pg.evaluate("document.getElementById('stList185').scrollTop=0")
             await pg.click('#stList185 [data-item="tool:hand"]'); ok(await pg.wait_for_function("ZF.save.coins===3475",timeout=8000) is not None,'[%s] buying a tool charges 25 (3475)'%tag)
             await pg.wait_for_function("document.querySelector('#stList185 .st185card .own')!==null",timeout=5000); ok('1' in await pg.inner_text('#stList185 .st185card .own'),'[%s] owned count shows 1'%tag)
             await pg.click('#stTabs185 [data-tab=bundles]'); ok(await pg.locator('#stList185 .st185row.bundle').count()==8,'[%s] eight bundles'%tag)

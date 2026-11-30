@@ -443,3 +443,6 @@ button{font-family:inherit;cursor:pointer;border:0;background:none;color:inherit
 /* VC191: lighter store scrolling */
 .st185row,.st185card,.ms186,.gf186box{contain:layout style}
 #stList185,#msList186{will-change:scroll-position}
+
+/* VC192: the global touch-action:none blocked finger scrolling on the rows themselves */
+.st185list,.st185list *,#msList186,#msList186 *,#sGifts186 .gf186wrap,#sGifts186 .gf186wrap *{touch-action:pan-y}
